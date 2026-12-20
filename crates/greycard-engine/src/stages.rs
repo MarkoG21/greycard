@@ -832,7 +832,9 @@ impl Stage {
     /// Whether the stage is a demosaic with a device version: every one
     /// but bilinear. The viewport, the prefetch, and the export run
     /// it there, so a base the one makes is the same demosaic the others
-    /// would.
+    /// would. Markesteijn blended with bilinear runs its Markesteijn
+    /// there and its blend on the CPU (`walk::demosaic_on_device`), and
+    /// Mimizan blended with bilinear likewise.
     pub fn demosaics_on_device(&self) -> bool {
         matches!(
             self,
@@ -844,7 +846,9 @@ impl Stage {
                     | DemosaicMethod::AmazeVng4
                     | DemosaicMethod::Markesteijn1
                     | DemosaicMethod::Markesteijn3
-                    | DemosaicMethod::Mimizan,
+                    | DemosaicMethod::Markesteijn3Bilinear
+                    | DemosaicMethod::Mimizan
+                    | DemosaicMethod::MimizanBilinear,
                 _
             )
         )
@@ -875,6 +879,11 @@ impl Stage {
             // A depth map is its turn's own.
             #[cfg(any(test, feature = "testing"))]
             Stage::DepthProbe(_) => false,
+            // Measured points are read off a grid laid from the
+            // picture's corner, and the holder's lines are peeled side
+            // by side in order, so a turned picture can measure other
+            // points; manual points are the same pixel for pixel.
+            Stage::Negative(o) => !o.auto_black_white,
             Stage::Prepare(_)
             | Stage::Ca(_)
             | Stage::CaFit(_)
@@ -889,7 +898,6 @@ impl Stage {
             | Stage::Warp(_)
             | Stage::IntoWorking { .. }
             | Stage::Blend { .. }
-            | Stage::Negative(_)
             | Stage::White { .. }
             | Stage::Orient(_)
             | Stage::Retouch(..)
@@ -2858,9 +2866,38 @@ mod tests {
             }
         }
         let stage = Stage::Negative(NegativeOptions::default());
-        assert!(stage.commutes_with_turn());
+        assert!(stage.commutes_with_turn(), "manual points");
         assert!(!stage.device() && !stage.in_memory_on_device());
         assert_eq!(stage.name(), "negative");
+    }
+
+    /// Measured points are read off a grid laid from the picture's
+    /// corner, so a converted picture at one turn is not the turned
+    /// picture at another, and is never reused across a turn; manual
+    /// points are. The edit's own stage says which: Auto, as the
+    /// section turns on, does not commute.
+    #[test]
+    fn a_negative_measuring_its_points_does_not_commute_with_a_turn() {
+        let measured = Stage::Negative(NegativeOptions {
+            auto_black_white: true,
+            ..NegativeOptions::default()
+        });
+        assert!(!measured.commutes_with_turn());
+        let manual = Stage::Negative(NegativeOptions {
+            auto_black_white: false,
+            ..NegativeOptions::default()
+        });
+        assert!(manual.commutes_with_turn());
+        let edit = Edit {
+            negative: greycard_edit::Negative::on(greycard_edit::NegativeKind::ColorNegative),
+            ..Default::default()
+        };
+        let s = stages(&edit, &Purpose::Viewport, &raw(0), None);
+        let stage = s
+            .ops()
+            .find(|o| matches!(o, Stage::Negative(_)))
+            .expect("a converting edit has the stage");
+        assert!(!stage.commutes_with_turn(), "auto points, the default");
     }
 
     /// A converting Negative develops its scan at As shot white,
@@ -3502,6 +3539,18 @@ mod tests {
         assert_eq!(on, Place::Cpu, "bilinear has no device version");
         let (on, stage) = place(&Edit::default(), &Purpose::Viewport, &xtrans(), true).unwrap();
         assert_eq!(on, Place::Gpu, "Markesteijn has a device version");
+        assert!(matches!(
+            stage,
+            Step::Op(Stage::Demosaic(DemosaicMethod::Markesteijn3Bilinear, _))
+        ));
+        let (on, stage) = place(
+            &with(Demosaic::Markesteijn3),
+            &Purpose::Viewport,
+            &xtrans(),
+            true,
+        )
+        .unwrap();
+        assert_eq!(on, Place::Gpu);
         assert!(matches!(
             stage,
             Step::Op(Stage::Demosaic(DemosaicMethod::Markesteijn3, _))
@@ -4359,7 +4408,7 @@ mod tests {
                 Stage::Demosaic(m, _) => Some(*m),
                 _ => None,
             });
-            assert_eq!(method, Some(DemosaicMethod::Markesteijn3));
+            assert_eq!(method, Some(DemosaicMethod::Markesteijn3Bilinear));
             assert!(stand_in.ops().any(Stage::demosaics_on_device));
         }
         let reduced = stages(&edit, &Purpose::Reduced, &xtrans(), None);

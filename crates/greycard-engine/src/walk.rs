@@ -1280,11 +1280,13 @@ impl Kept {
         }
     }
 
-    /// What a frame left behind keeps: the learned pair, the base, and
-    /// the patched picture, in memory. Everything on the device goes,
-    /// which it would hold for a frame not on screen, and the masks'
-    /// bands, which are made again beside the develop and cost as much
-    /// as the base.
+    /// What a frame left behind keeps: the base, the patched picture,
+    /// and the learned denoiser's pair, in memory. Everything on the
+    /// device goes, which it would hold for a frame not on screen, and
+    /// the masks' bands, which are made again beside the develop and
+    /// cost as much as the base. The pair is two pictures the size of
+    /// the base, kept only while the shelf has room for it
+    /// ([`Kept::drop_pair`]).
     pub fn shelve(&mut self) {
         self.forget_device();
         self.points
@@ -1302,6 +1304,25 @@ impl Kept {
         }) {
             self.fill = None;
         }
+    }
+
+    /// Let go of the learned denoiser's pair: a move of the strength
+    /// after makes it again, from the denoiser's answer.
+    pub fn drop_pair(&mut self) {
+        self.points.retain(|p| p.keep != Keep::Pair);
+        self.drop_orphaned_upload();
+    }
+
+    /// The bytes [`Kept::drop_pair`] would let go: the pair's pictures
+    /// less any the points kept after it share (a base blended at an
+    /// end of the strength is one of the pair).
+    pub fn pair_bytes(&self) -> u64 {
+        if !self.holds(Keep::Pair) {
+            return 0;
+        }
+        let mut bare = self.clone();
+        bare.drop_pair();
+        self.bytes() - bare.bytes()
     }
 
     /// Let go of the camera picture kept before the highlight fill: the
@@ -2580,7 +2601,10 @@ fn attempt(
                             let own = match stage {
                                 Stage::LensBlur(_) => Own::LensBlur,
                                 Stage::Film(_) => Own::Film,
-                                Stage::Demosaic(DemosaicMethod::Mimizan, _) => Own::Mimizan,
+                                Stage::Demosaic(
+                                    DemosaicMethod::Mimizan | DemosaicMethod::MimizanBilinear,
+                                    _,
+                                ) => Own::Mimizan,
                                 _ => Own::Card,
                             };
                             if let Some(retry) =
@@ -2889,8 +2913,32 @@ fn demosaic_on_device(
         DemosaicMethod::Markesteijn3 => {
             ctx.demosaic_markesteijn(samples, w, h, pattern, Passes::Three)
         }
+        // The device's Markesteijn, and the reference's blend into it:
+        // the mask and the bilinear half are a fraction of the time.
+        DemosaicMethod::Markesteijn3Bilinear => {
+            let mut rgb = ctx.demosaic_markesteijn(samples, w, h, pattern, Passes::Three)?;
+            core_develop::dual::blend_xtrans_bilinear(&mut rgb, samples, w, h, pattern, contrast())
+                .map_err(|e| greycard_gpu::Error::Unsupported(e.to_string()))?;
+            Ok(rgb)
+        }
         DemosaicMethod::Mimizan => {
             ctx.demosaic_mimizan_until(samples, w, h, pattern, Some(prepared.gains), give_way)
+        }
+        // The device's Mimizan and the reference's blend, as for
+        // Markesteijn's; a give-way is the device's error, before it.
+        DemosaicMethod::MimizanBilinear => {
+            let mut rgb =
+                ctx.demosaic_mimizan_until(samples, w, h, pattern, Some(prepared.gains), give_way)?;
+            core_develop::dual::blend_mimizan_bilinear(
+                &mut rgb,
+                samples,
+                w,
+                h,
+                pattern,
+                contrast(),
+            )
+            .map_err(|e| greycard_gpu::Error::Unsupported(e.to_string()))?;
+            Ok(rgb)
         }
         m => Err(greycard_gpu::Error::Unsupported(format!(
             "{} has no device version",
@@ -3414,7 +3462,9 @@ fn cpu_op(
         }
         Stage::Negative(options) => {
             let mut image = owned(working(&mut st.buf));
-            walked.negative = Some(negative::negative(&mut image, options));
+            let stats = negative::negative(&mut image, options);
+            log_negative(&stats, image.width, image.height);
+            walked.negative = Some(stats);
             st.buf = Buf::Working(Arc::new(image));
         }
         Stage::Dehaze(options) => {
@@ -3523,6 +3573,36 @@ fn cpu_op(
         }
     }
     Ok(())
+}
+
+/// What the Negative stage used, in one line of the log: the base,
+/// the points, and, for auto points, what the measure read and left
+/// out.
+fn log_negative(stats: &NegativeStats, width: usize, height: usize) {
+    let round = |v: [f32; 3]| v.map(|x| (x * 1000.0).round() / 1000.0);
+    let measured = stats.measured.map_or(String::new(), |m| {
+        format!(
+            "; read {} of {}x{} cells, left out {} outside the crop, {} holder, \
+             {} light past the film, {} outside the picture area {:?}",
+            m.cells,
+            m.grid.0,
+            m.grid.1,
+            m.outside_crop,
+            m.holder,
+            m.bright,
+            m.border,
+            m.area.map(|a| a.map(|x| (x * 1000.0).round() / 1000.0)),
+        )
+    });
+    tracing::info!(
+        "negative at {width}x{height}: base {:?}, {} black {:?}, white {:?}, \
+         {} pixels at the floor{measured}",
+        round(stats.base),
+        if stats.auto { "auto" } else { "manual" },
+        round(stats.black),
+        round(stats.white),
+        stats.clipped,
+    );
 }
 
 /// `corrections` made of camera RGB `rgb`, `width` by `height`, in
@@ -7323,6 +7403,23 @@ mod tests {
             .demosaic_mimizan(&prepared.samples, w, h, pattern, None)
             .unwrap();
         assert!(apart(&unbalanced) > 2e-4, "the gains change nothing here");
+        // Blended with bilinear: the device's Mimizan, the same blend,
+        // within the same tolerance.
+        let blended = DevelopSettings {
+            demosaic: DemosaicMethod::MimizanBilinear,
+            ..settings
+        };
+        let prepared = core_develop::prepare_before_ca(&frame, &blended, false).unwrap();
+        assert_eq!(prepared.demosaic, DemosaicMethod::MimizanBilinear);
+        let device =
+            demosaic_on_device(&ctx, prepared.demosaic, &prepared, &blended, &|| false).unwrap();
+        let cpu = demosaic_prepared(&prepared, &blended).unwrap().0;
+        let apart = device
+            .iter()
+            .zip(&cpu)
+            .map(|(a, b)| (a - b).abs() / b.max(1.0))
+            .fold(0.0, f32::max);
+        assert!(apart <= 2e-4, "blended, {apart} apart");
     }
 
     /// A card out of memory for the Mimizan demosaic is asked once more,
