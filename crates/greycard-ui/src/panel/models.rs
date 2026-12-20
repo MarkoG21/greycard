@@ -9,7 +9,9 @@
 //! its own refusals use, probed on a thread of its own: the WebGPU
 //! adapter's probe can take a slow driver's time, which the window
 //! never waits on. Where the AI features are off for want of the
-//! CPU-only runtime, that comes first, and the models after it. A
+//! CPU-only runtime, that comes first, and the models after it; where
+//! the learned denoiser would be offered an NPU, Intel's provider for
+//! it comes first so, and nothing waits on it. A
 //! fetch that fails is said on its line and the rest go on. There is
 //! no stopping a fetch once it has started, here as on the model
 //! sheet: what waits is fetched in turn.
@@ -37,15 +39,19 @@ use crate::{App, Fetch, ModelLine, State, settings, tr};
 pub(crate) struct FetchAll {
     /// The models still to fetch, in turn.
     pub(crate) waiting: VecDeque<&'static Model>,
-    /// The CPU-only runtime to fetch before them, and the one coming.
+    /// The runtime to fetch before them, the CPU-only runtime or
+    /// Intel's provider for the NPU, the one coming, and how far it is,
+    /// in percent.
     pub(crate) runtime: Option<&'static Runtime>,
     pub(crate) runtime_coming: Option<&'static Runtime>,
+    pub(crate) runtime_pct: u8,
     /// The model coming, and how far it is, in percent.
     pub(crate) coming: Option<(&'static Model, u8)>,
     /// A model the model sheet's Download is fetching meanwhile, and
     /// how far, so its line says so.
     pub(crate) sheet: Option<(&'static Model, u8)>,
-    /// The models whose fetch failed, by id, with the error in brief.
+    /// The models whose fetch failed, and Intel's provider for the NPU
+    /// where its did, by id, with the error in brief.
     pub(crate) failed: Vec<(&'static str, String)>,
     /// What this machine runs, once its probe is back; a test sets its
     /// own. Whether the probe is out.
@@ -306,7 +312,10 @@ fn status(all: &FetchAll, model: &Model, stands: &Stands) -> String {
         }
     }
     if all.waiting.iter().any(|m| m.id == model.id) {
-        return if all.runtime.is_some() || all.runtime_coming.is_some() {
+        // After the CPU-only runtime, which the models wait on; behind
+        // Intel's provider for the NPU, which none waits on, queued.
+        let runtime = all.runtime.or(all.runtime_coming);
+        return if runtime.is_some_and(|r| greycard_ai::registry::runtime(r.id).is_some()) {
             after_runtime()
         } else {
             // Models list: a model's state
@@ -337,15 +346,69 @@ fn runtime_first(here: &Here, plan: &[(&'static Model, Stands)]) -> Option<&'sta
         .filter(|_| plan.iter().any(|(_, s)| *s == Stands::AfterRuntime))
 }
 
+/// Intel's provider for the NPU, where the learned denoiser would be
+/// offered it here (`Here::npu`), the store lacks a file of it at its
+/// size, and its fetch has not failed this session: a fetch of every
+/// model takes it first, as it takes the CPU-only runtime where that is
+/// what this machine lacks (the two are never both wanted: the NPU is
+/// offered only where the models run off the CPU).
+fn npu_provider(st: &State) -> Option<&'static Runtime> {
+    let npu = st.sheets.models.here.as_ref()?.npu?;
+    let store = st.develop.store.as_ref()?;
+    (!st.sheets.fetch_failed.contains(&npu.id) && !store.have_runtime_sized(npu)).then_some(npu)
+}
+
+/// Intel's provider for the NPU as a line under Denoise, as `greycard
+/// models` lists it: where the denoiser would be offered the NPU here
+/// (`Here::npu`), or the store has it. Its size is its download's, as
+/// the button counts it, and it stands as a model's line does: coming,
+/// queued, in the store, failed this session, or not downloaded.
+fn npu_line(st: &State) -> Option<ModelLine> {
+    let store = st.develop.store.as_ref()?;
+    let all = &st.sheets.models;
+    let npu = all
+        .here
+        .as_ref()
+        .and_then(|h| h.npu)
+        .or_else(|| greycard_ai::openvino_npu().filter(|p| store.have_runtime_sized(p)))?;
+    let had = store.have_runtime_sized(npu);
+    let status = if all.runtime_coming.is_some_and(|r| r.id == npu.id) {
+        // Models list: a model's state
+        tr!("downloading {pct}%", pct = all.runtime_pct)
+    } else if all.runtime.is_some_and(|r| r.id == npu.id) {
+        // Models list: a model's state
+        tr!("queued")
+    } else if had {
+        // Models list: a model's state
+        tr!("in the store")
+    } else if let Some((_, why)) = all.failed.iter().find(|(id, _)| *id == npu.id) {
+        // Models list: a model's state
+        tr!("failed: {why}", why = why)
+    } else {
+        not_fetched()
+    };
+    Some(ModelLine {
+        section: section(Kind::Denoise).into(),
+        name: short(npu.name).into(),
+        purpose: capital(npu.purpose).into(),
+        license: npu.license.name.into(),
+        size: size_words(npu.archive.bytes).into(),
+        status: status.into(),
+    })
+}
+
 /// The bytes still to fetch of what this machine runs, the runtime's
-/// download among them where it comes first.
-fn left(here: &Here, plan: &[(&'static Model, Stands)]) -> u64 {
+/// download among them where it comes first, and Intel's provider for
+/// the NPU's where it is taken (`npu`).
+fn left(here: &Here, plan: &[(&'static Model, Stands)], npu: Option<&'static Runtime>) -> u64 {
     let models: u64 = plan
         .iter()
         .filter(|(_, s)| matches!(s, Stands::Fetch | Stands::AfterRuntime))
         .map(|(m, _)| bytes(m))
         .sum();
-    models + runtime_first(here, plan).map_or(0, |r| r.archive.bytes)
+    models
+        + runtime_first(here, plan).map_or(0, |r| r.archive.bytes)
+        + npu.map_or(0, |r| r.archive.bytes)
 }
 
 /// The note under the Fetch all button.
@@ -366,8 +429,9 @@ pub(crate) fn show(st: &mut State, app: &App) {
         probe(st, app);
     }
     let plan = plan_of(st);
+    let npu = npu_provider(st);
     let all = &st.sheets.models;
-    let lines: Vec<ModelLine> = listed()
+    let mut lines: Vec<ModelLine> = listed()
         .into_iter()
         .map(|(i, m)| ModelLine {
             section: section(m.kind).into(),
@@ -384,9 +448,17 @@ pub(crate) fn show(st: &mut State, app: &App) {
             .into(),
         })
         .collect();
+    if let Some(line) = npu_line(st) {
+        let denoise = section(Kind::Denoise);
+        let at = lines
+            .iter()
+            .rposition(|l| l.section.as_str() == denoise)
+            .map_or(lines.len(), |i| i + 1);
+        lines.insert(at, line);
+    }
     app.set_models_lines(ModelRc::new(VecModel::from(lines)));
     let left = match (&plan, &all.here) {
-        (Some(plan), Some(here)) => left(here, plan),
+        (Some(plan), Some(here)) => left(here, plan, npu),
         _ => 0,
     };
     let running = all.coming.is_some()
@@ -789,9 +861,10 @@ pub(crate) fn fetch_all(st: &mut State, app: &App) {
     let (Some(plan), Some(here)) = (plan_of(st), st.sheets.models.here.clone()) else {
         return;
     };
+    let npu = npu_provider(st);
     let all = &mut st.sheets.models;
     if all.runtime_coming.is_none()
-        && let Some(runtime) = runtime_first(&here, &plan)
+        && let Some(runtime) = runtime_first(&here, &plan).or(npu)
     {
         tracing::info!("models: {} first, the models after it", runtime.name);
         all.runtime = Some(runtime);
@@ -874,8 +947,13 @@ pub(crate) fn pump(st: &mut State, app: &App) {
     if free {
         if let Some(runtime) = st.sheets.models.runtime.take() {
             st.sheets.models.runtime_coming = Some(runtime);
+            st.sheets.models.runtime_pct = 0;
             st.sheets.fetching = true;
-            st.sheets.runtime_next = Some(crate::panel::assets::AfterRuntime::Nothing);
+            // Nothing is offered after the CPU-only runtime comes; and
+            // Intel's provider is no runtime anything waits on.
+            if greycard_ai::registry::runtime(runtime.id).is_some() {
+                st.sheets.runtime_next = Some(crate::panel::assets::AfterRuntime::Nothing);
+            }
             app.set_status(tr!("downloading {}", short(runtime.name)).into());
             job_start(st, app, runtime.name);
             send_runtime(st, runtime);
@@ -969,6 +1047,16 @@ fn send_runtime(st: &mut State, runtime: &'static Runtime) {
 /// model's bytes, the files before this one counted as here.
 pub(crate) fn progress(st: &mut State, app: &App, name: &str, file: &str, done: u64, total: u64) {
     let all = &mut st.sheets.models;
+    // A runtime comes as one download: Intel's provider's line ticks.
+    if all.runtime_coming.is_some_and(|r| r.name == name) {
+        let whole = total.max(1);
+        let pct = ((done.min(whole) * 100 + whole / 2) / whole).min(99) as u8;
+        if pct != all.runtime_pct {
+            all.runtime_pct = pct;
+            show(st, app);
+        }
+        return;
+    }
     let mut moved = false;
     for slot in [&mut all.coming, &mut all.sheet] {
         let Some((m, was)) = *slot else {
@@ -1040,24 +1128,37 @@ pub(crate) fn landed(st: &mut State, app: &App, id: &str, failed: Option<&str>) 
     pump(st, app);
 }
 
-/// The CPU-only runtime's fetch landed, loaded (`failed` None) or not,
-/// whoever asked for it: what this machine runs is asked again. When
-/// ours failed, the models that waited on it cannot run, and each line
-/// says so.
+/// A runtime's fetch landed, loaded (`failed` None) or not, whoever
+/// asked for it: what this machine runs is asked again. When ours was
+/// the CPU-only runtime and failed, the models that waited on it cannot
+/// run, and each line says so; Intel's provider for the NPU holds no
+/// model up, and failing, the models come without it.
 pub(crate) fn runtime_landed(st: &mut State, app: &App, id: &str, failed: Option<&str>) {
     if st.sheets.models.runtime_coming.is_some_and(|r| r.id == id) {
         let name = st.sheets.models.runtime_coming.map_or("", |r| r.name);
         job_end(st, app, name, failed);
     }
     let all = &mut st.sheets.models;
-    if all.runtime_coming.is_some_and(|r| r.id == id) {
+    if let Some(runtime) = all.runtime_coming.filter(|r| r.id == id) {
         all.runtime_coming = None;
-        if let Some(message) = failed {
-            tracing::warn!("models: the runtime did not come, so neither do the models: {message}");
-            let why = brief(message);
-            while let Some(m) = all.waiting.pop_front() {
-                all.failed.push((m.id, why.clone()));
+        all.failed.retain(|(f, _)| *f != runtime.id);
+        match failed {
+            // Intel's provider for the NPU: the denoiser runs where it
+            // ran before, and its line says why.
+            Some(message) if greycard_ai::registry::runtime(id).is_none() => {
+                tracing::warn!("models: {id} did not come; the models come without it: {message}");
+                all.failed.push((runtime.id, brief(message)));
             }
+            Some(message) => {
+                tracing::warn!(
+                    "models: the runtime did not come, so neither do the models: {message}"
+                );
+                let why = brief(message);
+                while let Some(m) = all.waiting.pop_front() {
+                    all.failed.push((m.id, why.clone()));
+                }
+            }
+            None => {}
         }
     }
     forget_here(st, app);
@@ -1070,11 +1171,16 @@ pub(crate) fn offer_title() -> String {
 }
 
 /// The offer's words: how many and how much, that they also come one
-/// by one as wanted, the runtime first where it comes first, and what
+/// by one as wanted, the runtime first where it comes first (the
+/// CPU-only runtime, or Intel's provider for the NPU, `npu`), and what
 /// this machine skips, a sentence a reason. The Subject file this
 /// machine does not use is neither counted nor said: the one it does
 /// use is fetched in its place.
-pub(crate) fn offer_text(here: &Here, plan: &[(&'static Model, Stands)]) -> String {
+pub(crate) fn offer_text(
+    here: &Here,
+    plan: &[(&'static Model, Stands)],
+    npu: Option<&'static Runtime>,
+) -> String {
     let fetched: Vec<&Model> = plan
         .iter()
         .filter(|(_, s)| matches!(s, Stands::Fetch | Stands::AfterRuntime))
@@ -1088,10 +1194,10 @@ pub(crate) fn offer_text(here: &Here, plan: &[(&'static Model, Stands)]) -> Stri
         "{n} model, {size} from {host}. Or each comes as needed, the first time it is used."
             | "{n} models, {size} from {host}. Or each comes as needed, the first time it is used."
                 % fetched.len(),
-        size = size_words(left(here, plan)),
+        size = size_words(left(here, plan, npu)),
         host = host
     );
-    if let Some(runtime) = runtime_first(here, plan) {
+    if let Some(runtime) = runtime_first(here, plan).or(npu) {
         text.push_str(&tr!(" {} comes first.", short(runtime.name)));
     }
     let mut reasons: Vec<(String, usize)> = Vec::new();
@@ -1114,8 +1220,13 @@ pub(crate) fn offer_text(here: &Here, plan: &[(&'static Model, Stands)]) -> Stri
 
 /// The offer's note: the licenses of what it fetches, by name, and
 /// that it is asked once.
-pub(crate) fn offer_note(here: &Here, plan: &[(&'static Model, Stands)]) -> String {
+pub(crate) fn offer_note(
+    here: &Here,
+    plan: &[(&'static Model, Stands)],
+    npu: Option<&'static Runtime>,
+) -> String {
     let mut names: Vec<&str> = runtime_first(here, plan)
+        .or(npu)
         .map(|r| r.license.name)
         .into_iter()
         .collect();
@@ -1165,16 +1276,19 @@ pub(crate) fn offer_once(st: &mut State, app: &App) -> bool {
         probe(st, app);
         return false;
     };
-    let left = left(&here, &plan);
-    if left == 0 {
+    // Made for the models: Intel's provider alone, which comes at the
+    // first develop that wants it, is no reason to ask.
+    if left(&here, &plan, None) == 0 {
         return false;
     }
+    let npu = npu_provider(st);
+    let left = left(&here, &plan, npu);
     st.sheets.models.asked_now = true;
     tracing::info!("offering every model at once, {}", size_words(left));
     st.sheets.fetch = Some(Fetch::Every);
     app.set_fetch_title(offer_title().into());
-    app.set_fetch_text(offer_text(&here, &plan).into());
-    app.set_fetch_note(offer_note(&here, &plan).into());
+    app.set_fetch_text(offer_text(&here, &plan, npu).into());
+    app.set_fetch_note(offer_note(&here, &plan, npu).into());
     // The fetch-every-model ask's two buttons
     app.set_fetch_yes(tr!("Now").into());
     // The fetch-every-model ask's two buttons
@@ -1661,6 +1775,203 @@ mod tests {
         show(&mut state.borrow_mut(), &app);
         assert_eq!(line(&app, &SAM).status, "failed: GLIBC_2.27 not found");
         assert_eq!(line(&app, &REMOVE).status, "skipped: no ONNX Runtime here");
+        crate::testing::remove_scratch(state, store.root());
+    }
+
+    /// Where the learned denoiser would be offered the NPU and the store
+    /// lacks Intel's provider for it, Download all takes it first, its
+    /// download in the button's size, its name in the offer and its
+    /// license in the note. Nothing waits on it: arrived, what runs here
+    /// is asked again and the models come; failing, they come all the
+    /// same, and it is not taken again this session. Where the store
+    /// has its files at their sizes, it is not taken, and it alone is
+    /// no reason to make the offer.
+    #[test]
+    fn intels_provider_comes_first_where_the_npu_is_offered() {
+        let npu = &greycard_ai::registry::OPENVINO_NPU_WINDOWS_X64;
+        let store = store("npu", &[]);
+        let with = Here {
+            npu: Some(npu),
+            ..gpu()
+        };
+        let (app, state) = window(with.clone(), &store);
+        show(&mut state.borrow_mut(), &app);
+        assert_eq!(npu_provider(&state.borrow()), Some(npu));
+        let plan = plan_of(&mut state.borrow_mut()).unwrap();
+        let all = left(&with, &plan, Some(npu));
+        assert_eq!(all, left(&with, &plan, None) + npu.archive.bytes);
+        assert_eq!(
+            app.get_models_fetch_label(),
+            format!("Download all ({})", size_words(all))
+        );
+        let text = offer_text(&with, &plan, Some(npu));
+        assert!(
+            text.contains(" OpenVINO Execution Provider 1.9.0 by Intel comes first."),
+            "{text}"
+        );
+        let note = offer_note(&with, &plan, Some(npu));
+        assert!(note.starts_with("Licenses: MIT, "), "{note}");
+        app.invoke_models_fetch_all();
+        assert_eq!(sent(&state), vec![npu.id]);
+        assert!(!queued(&state).is_empty(), "the models after it");
+        {
+            // Queued behind it, not waiting on it as on the CPU-only
+            // runtime.
+            let st = state.borrow();
+            let all = &st.sheets.models;
+            let next = all.waiting[0];
+            assert_eq!(status(all, next, &Stands::Fetch), "queued");
+        }
+        deliver(&app, Outcome::RuntimeFetched { runtime: npu });
+        {
+            let st = state.borrow();
+            assert!(st.sheets.models.here.is_none(), "asked again");
+            assert!(st.sheets.models.failed.is_empty());
+            assert!(st.sheets.runtime_next.is_none(), "nothing waited on it");
+        }
+        assert_eq!(
+            app.get_status(),
+            "OpenVINO Execution Provider 1.9.0 by Intel is ready"
+        );
+        assert_eq!(sent(&state).len(), 2, "the first model after it");
+
+        // Failing, the models come all the same.
+        let (app, state) = window(with.clone(), &store);
+        app.invoke_models_fetch_all();
+        deliver(
+            &app,
+            Outcome::FetchFailed {
+                id: npu.id,
+                name: npu.name,
+                message: "the connection was reset".into(),
+            },
+        );
+        {
+            let st = state.borrow();
+            let failed: Vec<&str> = st.sheets.models.failed.iter().map(|(id, _)| *id).collect();
+            assert_eq!(
+                failed,
+                vec![npu.id],
+                "the models come; its own line says why"
+            );
+            assert!(st.sheets.models.runtime_coming.is_none());
+        }
+        assert_eq!(sent(&state).len(), 2, "the first model after it");
+        state.borrow_mut().sheets.models.here = Some(with.clone());
+        assert_eq!(
+            npu_provider(&state.borrow()),
+            None,
+            "not again this session"
+        );
+
+        // In the store at its sizes: not taken, and alone no reason to
+        // offer every model.
+        let dir = store.runtime_dir(npu);
+        std::fs::create_dir_all(&dir).unwrap();
+        for m in npu.members() {
+            let file = std::fs::File::create(dir.join(m.name)).unwrap();
+            file.set_len(m.bytes).unwrap();
+        }
+        let (app, state) = window(with.clone(), &store);
+        assert_eq!(npu_provider(&state.borrow()), None);
+        app.invoke_models_fetch_all();
+        assert!(!sent(&state).contains(&npu.id));
+        let every: Vec<&Model> = MODELS.iter().collect();
+        let full = self::store("npu-full", &every);
+        let (app, state2) = window(with, &full);
+        assert_eq!(npu_provider(&state2.borrow()), Some(npu));
+        assert!(!offer_once(&mut state2.borrow_mut(), &app));
+        crate::testing::remove_scratch(state, store.root());
+        crate::testing::remove_scratch(state2, full.root());
+    }
+
+    /// Where the denoiser would be offered the NPU, Intel's provider has
+    /// a line of its own, the last under Denoise, as `greycard models`
+    /// lists it: its download's size, its license, and where it stands,
+    /// ticking while Download all brings it, failed with why, in the
+    /// store once its files are. Where it would not be offered, it has
+    /// a line only while the store holds it.
+    #[test]
+    fn intels_provider_has_a_line_under_denoise() {
+        let npu = &greycard_ai::registry::OPENVINO_NPU_WINDOWS_X64;
+        let find = |app: &App| {
+            lines(app)
+                .iter()
+                .position(|l| l.name.as_str() == "OpenVINO Execution Provider 1.9.0 by Intel")
+        };
+        let status = |app: &App| lines(app)[find(app).unwrap()].status.to_string();
+        let store = store("npu-line", &[]);
+        let with = Here {
+            npu: Some(npu),
+            ..gpu()
+        };
+        let (app, state) = window(with.clone(), &store);
+        show(&mut state.borrow_mut(), &app);
+        let shown = lines(&app);
+        assert_eq!(shown.len(), MODELS.len() + 1);
+        let at = find(&app).expect("a line of its own");
+        let denoise = section(Kind::Denoise);
+        assert_eq!(shown[at].section.as_str(), denoise);
+        assert_eq!(
+            shown[at - 1].section.as_str(),
+            denoise,
+            "after the denoisers"
+        );
+        assert!(
+            shown
+                .get(at + 1)
+                .is_none_or(|l| l.section.as_str() != denoise),
+            "the last of them"
+        );
+        assert_eq!(shown[at].purpose.as_str(), "The denoiser on an Intel NPU");
+        assert_eq!(shown[at].license.as_str(), "MIT");
+        assert_eq!(shown[at].size.as_str(), "78 MB");
+        assert_eq!(status(&app), "not downloaded");
+
+        // Download all brings it first, and its line ticks.
+        app.invoke_models_fetch_all();
+        assert_eq!(status(&app), "downloading 0%");
+        deliver(
+            &app,
+            Outcome::Fetching {
+                name: npu.name,
+                file: npu.archive.name,
+                done: npu.archive.bytes / 2,
+                total: npu.archive.bytes,
+            },
+        );
+        assert_eq!(status(&app), "downloading 50%");
+
+        // Failing, it says why once what runs here is known again.
+        deliver(
+            &app,
+            Outcome::FetchFailed {
+                id: npu.id,
+                name: npu.name,
+                message: "fetching https://pypi.org/x.whl: the connection was reset".into(),
+            },
+        );
+        state.borrow_mut().sheets.models.here = Some(with.clone());
+        show(&mut state.borrow_mut(), &app);
+        assert_eq!(status(&app), "failed: the connection was reset");
+
+        // In the store at its sizes, it says so; and where the NPU would
+        // not be offered, it is listed only then, and only where Intel
+        // publishes it for the platform.
+        let dir = store.runtime_dir(npu);
+        std::fs::create_dir_all(&dir).unwrap();
+        for m in npu.members() {
+            let file = std::fs::File::create(dir.join(m.name)).unwrap();
+            file.set_len(m.bytes).unwrap();
+        }
+        show(&mut state.borrow_mut(), &app);
+        assert_eq!(status(&app), "in the store");
+        state.borrow_mut().sheets.models.here = Some(gpu());
+        show(&mut state.borrow_mut(), &app);
+        assert_eq!(find(&app).is_some(), greycard_ai::openvino_npu().is_some());
+        crate::testing::remove_dir_retry(&dir);
+        show(&mut state.borrow_mut(), &app);
+        assert!(find(&app).is_none(), "neither offered nor had");
         crate::testing::remove_scratch(state, store.root());
     }
 

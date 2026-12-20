@@ -1884,14 +1884,20 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             st.sheets.fetching = false;
             st.sheets.fetch_failed.retain(|id| *id != runtime.id);
             let short = runtime.name.split(',').next().unwrap_or(runtime.name);
-            app.set_status(
-                tr!(
-                    "{name} is ready: the AI features run on the CPU, slower",
-                    name = short
-                )
-                .into(),
-            );
-            runtime_arrived(&mut st, app);
+            if greycard_ai::registry::runtime(runtime.id).is_some() {
+                app.set_status(
+                    tr!(
+                        "{name} is ready: the AI features run on the CPU, slower",
+                        name = short
+                    )
+                    .into(),
+                );
+                runtime_arrived(&mut st, app);
+            } else {
+                // Intel's provider for the NPU: the learned denoiser is
+                // loaded on it at its next develop, and nothing waited.
+                app.set_status(tr!("{name} is ready", name = short).into());
+            }
             // What runs here is asked again; a fetch of every model goes on.
             crate::panel::models::runtime_landed(&mut st, app, runtime.id, None);
             app.window().request_redraw();
@@ -1913,8 +1919,11 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
                 crate::panel::landscape::resume(&mut st, app);
             }
             // A fetch of every model says it on the line and goes on,
-            // or, the runtime it waited on failing, lets its models go.
-            if greycard_ai::registry::runtime(id).is_some() {
+            // or, the runtime it waited on failing, lets its models go;
+            // Intel's provider for the NPU failing lets none go.
+            if greycard_ai::registry::runtime(id).is_some()
+                || st.sheets.models.runtime_coming.is_some_and(|r| r.id == id)
+            {
                 crate::panel::models::runtime_landed(&mut st, app, id, Some(&message));
             } else {
                 crate::panel::models::landed(&mut st, app, id, Some(&message));

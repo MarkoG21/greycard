@@ -530,6 +530,18 @@ through Core ML, which is quicker than the graphics path it used
 before; the first run of each tier on a machine takes longer while
 Core ML prepares it.
 
+On Windows with an Intel NPU (a Core Ultra processor), greycard tries
+the NPU too. It needs Intel's OpenVINO provider: 78 MB from pypi.org,
+of which about 34 MB is kept beside the models, under the MIT license.
+**Download all** in Settings, Models takes it first; otherwise the
+learned denoiser's first run downloads it in the background. Once it
+is there, greycard times the NPU against the graphics card and runs
+the denoiser on the quicker of the two, which on the Core Ultra it was
+tried on was the NPU, two and a half to four times quicker. The first
+run of each tier there takes a few seconds longer, while the NPU
+prepares it; after that it starts at once. There is nothing to turn
+on.
+
 On a graphics card short of memory (a 4 GB card, say), greycard first
 lets go of what it can make again, then runs the model in smaller
 pieces: the same picture, a little slower. If even the smallest piece
