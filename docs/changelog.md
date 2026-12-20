@@ -62,7 +62,7 @@ design note behind it.
 
 ### Develop
 
-- X-Trans frames develop without colored streaks in flat skies and walls by default, and a Mimizan blend joins the **Demosaic** menu. Thanks to @jeffreycjohnson (PR 764, [§979](https://github.com/jessolmstead/greycard/blob/master/docs/notes/979-the-x-trans-demosaic-blended-where-flat.md))!
+- X-Trans frames develop without colored streaks in flat skies and walls by default, and a Mimizan blend joins the **Demosaic** menu. Thanks to @jeffreycjohnson (PRs 764 and 787, [§979](https://github.com/jessolmstead/greycard/blob/master/docs/notes/979-the-x-trans-demosaic-blended-where-flat.md))!
 - The **Demosaic** menu lays its methods out in rows of two, the same on Bayer and X-Trans raws.
 - Sony raws saved at the M or S size develop at the camera's white balance; saturated warm colors came out red or pink before.
 - The Linear mask has a **Curvature** that bends its gradient into an arc, by its slider or the wheel over the middle handle (issue 512). Thanks to @haecksenwerk (PR 743, [§974](https://github.com/jessolmstead/greycard/blob/master/docs/notes/974-a-curvature-on-the-linear-mask.md))!
@@ -257,6 +257,7 @@ design note behind it.
 - A panorama swept with the camera on its side is stitched, where it was refused as going over 360 degrees around (issue 681).
 - Two frames one above the other are laid flat or on a cylinder about their own turn, which changes such a panorama's shape a little.
 - Lining a merge's frames up is 8 to 15% quicker, with the same result. Thanks to @Ragua1 (PR 765, [§963](https://github.com/jessolmstead/greycard/blob/master/docs/notes/963-the-registration-warps-rows-out-of-the-closure.md))!
+- Dehaze on an HDR merge works at its reference frame's levels, so edges stay sharp and halos no wider than on a single frame. Thanks to @BartTheeuwes (PR 810, [§984](https://github.com/jessolmstead/greycard/blob/master/docs/notes/984-dehaze-on-a-merge-with-headroom.md))!
 
 ## 0.14.1, 2026-12-12
 
