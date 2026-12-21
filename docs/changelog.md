@@ -59,6 +59,15 @@ design note behind it.
 - The app's words are held to one vocabulary: frame, folder, keyword, menu, panel, selected, delete, offline, and full words in place of contractions.
 - Escape with no tool in hand and no mask handles showing steps out of the mask to Global. Thanks to @BartTheeuwes (PR 747, issue 686)!
 - **Shift+L** steps the canvas through its shades, and **Ctrl+B** and **Ctrl+Shift+B** set white and black and go back on a second press (issue 569). Thanks to @jcl4e (PR 738, [§965](https://github.com/jessolmstead/greycard/blob/master/docs/notes/965-the-canvas-from-the-keys.md))!
+- Old `.part` files are removed only from greycard's own model folders, never from a chosen folder that holds other things. Thanks to @GinIsTheAnswer (PR 795, [§986](https://github.com/jessolmstead/greycard/blob/master/docs/notes/986-the-part-sweep-only-in-greycards-folders.md))!
+- Choosing a models folder whose mark is a link no longer writes over the file the link points to. Thanks to @GinIsTheAnswer (PR 797, [§985](https://github.com/jessolmstead/greycard/blob/master/docs/notes/985-a-models-mark-that-is-a-link.md))!
+- Thumbnails in the grid and the filmstrip share one cell: name and file kind above, stars and flags below, set by a click. Thanks to @alanqchen (PR 717, [§988](https://github.com/jessolmstead/greycard/blob/master/docs/notes/988-the-thumbnail-cell.md))!
+- **Fill** chosen in the Navigator stays the default view across frames, and a click on the photo zooms to the Navigator's level (issue 777). Thanks to @alanqchen (PR 781)!
+- Radial and Linear shapes gain feather and rotation handles on the picture, every shape shows a pin, and Delete removes the selected shape. Thanks to @alanqchen (PR 733)!
+- **M** shows or hides the Masks tab, where it started a mask with a Linear before; Shift+M still starts one with a Radial.
+- A menu bar holds every command: native on macOS and Windows, and shown by **Alt** on Linux (issue 647). Thanks to @alanqchen (PR 729, [§993](https://github.com/jessolmstead/greycard/blob/master/docs/notes/993-the-menu-bar.md))!
+- The filmstrip keeps a frame in view either side of the selected one, and a setting in Settings › Interface keeps the selected frame centered.
+- The masks list scrolls a row a wheel notch, so every mask can be reached in a short window, and its bottom edge drags to show more rows.
 
 ### Develop
 
@@ -113,6 +122,7 @@ design note behind it.
 - The Film tab offers the slide films too (Velvia 100, Provia 100F, Ektachrome 100, Kodachrome 64), scanned with no paper
   ([§953](https://github.com/jessolmstead/greycard/blob/master/docs/notes/953-the-films-slides-and-black-and-white.md)).
 - The Film tab has three black and white stocks, Double-X 5222, Tri-X Reversal 7266, and print film 2302, printed neutral; press Download again to get them
+- Seven more black and white stocks join the Film tab with the film data, among them HP5 Plus, Tri-X 400, T-MAX 100, and Ilford Multigrade RC paper. Thanks to @fmontagut (PR 786)!
 - The Film tab's stock and paper menus group their stocks under headings: color negative, slide, black and white, paper, and print film
   ([§958](https://github.com/jessolmstead/greycard/blob/master/docs/notes/958-the-black-and-white-stocks-fetched-beside-the-film-data.md)).
 - The Film tab has a **Filter** menu for a colored filter on the lens: yellow, orange, red, green, or blue
@@ -153,6 +163,7 @@ design note behind it.
   [§960](https://github.com/jessolmstead/greycard/blob/master/docs/notes/960-the-edits-pictures-shrunk-on-the-card.md))!
 - **Auto** in PERSPECTIVE sets the correction from the picture's own straight lines, upright and level (issue 630). Thanks to @jeffreycjohnson (PR 755, [§966](https://github.com/jessolmstead/greycard/blob/master/docs/notes/966-perspective-from-the-pictures-own-lines.md))!
 - Moving two sliders one after the other records two history steps, so Undo takes back one at a time (issue 436). Thanks to @iblazhko (PR 745, [§967](https://github.com/jessolmstead/greycard/blob/master/docs/notes/967-one-setting-a-history-step.md))!
+- A step between frames no longer waits while greycard frees the frames and learned pairs it lets go of. Thanks to @Ragua1 (PR 814, [§990](https://github.com/jessolmstead/greycard/blob/master/docs/notes/990-the-shelfs-frees-off-the-worker.md))!
 
 ### Library
 
@@ -211,6 +222,8 @@ design note behind it.
 - A file with a damaged directory no longer takes tens of GB as the library reads it; it is listed as unreadable (issue 328,
   [§954](https://github.com/jessolmstead/greycard/blob/master/docs/notes/954-a-files-directories-judged-before-they-are-read.md)).
 - A keyword with a `|` inside it keeps its parent across a reload, and its path goes into an export's metadata.
+- A folder copied into a large library root on Windows shows up in about a second, where it waited on a walk of its parent folder. Thanks to @dtrtuser (PR 799, [§989](https://github.com/jessolmstead/greycard/blob/master/docs/notes/989-a-folders-own-modify-is-not-a-change.md))!
+- A move leaves a frame where it is when one of its sidecars, XMPs, or JPEGs is a link or not a file. Thanks to @GinIsTheAnswer (PR 796, [§992](https://github.com/jessolmstead/greycard/blob/master/docs/notes/992-a-move-checks-every-file-of-a-frame.md))!
 
 ### Camera match
 
@@ -251,6 +264,7 @@ design note behind it.
 - `{total}` in an import's Name or Folders and an export's Name is the count of frames, for names like `3 of 40` (discussion 59)
   ([§914](https://github.com/jessolmstead/greycard/blob/master/docs/notes/914-a-total-naming-token.md)).
 - Exported JPEG, TIFF, and PNG files now say 300 pixels per inch, where viewers showed their own 72 or 96 (issue 555).
+- Panasonic raws that keep their GPS only in the embedded JPEG, as the S1R II does, show their position and keep it in exports (issue 800).
 
 ### Merge
 
@@ -258,6 +272,8 @@ design note behind it.
 - Two frames one above the other are laid flat or on a cylinder about their own turn, which changes such a panorama's shape a little.
 - Lining a merge's frames up is 8 to 15% quicker, with the same result. Thanks to @Ragua1 (PR 765, [§963](https://github.com/jessolmstead/greycard/blob/master/docs/notes/963-the-registration-warps-rows-out-of-the-closure.md))!
 - Dehaze on an HDR merge works at its reference frame's levels, so edges stay sharp and halos no wider than on a single frame. Thanks to @BartTheeuwes (PR 810, [§984](https://github.com/jessolmstead/greycard/blob/master/docs/notes/984-dehaze-on-a-merge-with-headroom.md))!
+- A merge refuses a link where its hidden work folder goes, instead of emptying the folder the link points to. Thanks to @GinIsTheAnswer (PR 794, [§987](https://github.com/jessolmstead/greycard/blob/master/docs/notes/987-a-merges-work-folder-is-never-a-link.md))!
+- A panorama's frames are vignetted in place, about half the time of that step and one picture less memory at its peak. Thanks to @Ragua1 (PR 823)!
 
 ## 0.14.1, 2026-12-12
 

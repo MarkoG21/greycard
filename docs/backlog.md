@@ -631,11 +631,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] The METADATA section's fields chosen in Settings, shown as one
       plain list whatever IPTC section each belongs to (issue 106,
       2026-12-06)
-- [ ] Stars, flag, and label set by the mouse on the picture's own
-      marks: five outline stars when none is set, a click to rate and
-      the same click to clear, and beside them pick and reject as
-      buttons, for whoever does not use the keys; in the grid too
-      (issue 123, 2026-11-12)
+- [ ] A color label set by the mouse on a thumbnail, as stars and
+      flags are since §988 (issue 123, 2026-11-12)
 - [ ] A record of the frames ever imported, so a frame deleted from
       disk is not copied again from the same card, behind a switch on
       the Import sheet (issues 539 and 645)
@@ -985,11 +982,6 @@ Requests nobody has agreed to yet. A line here is not a promise.
       the same detail (discussion 311, 2026-12-03); and the zoom and
       the place carried to the next frame, to find the sharpest of a
       series at 1:1, as Lightroom does (issue 540)
-- [ ] A setting changed by a held key and the wheel, a two-finger
-      scroll, or a drag, its value shown over the picture, as
-      Capture One's Speed Editing and RapidRaw's (issue 375,
-      discussion 303); R, W, M, and O are taken; its sliders the
-      user's own choice (issue 804)
 - [ ] The white balance's Auto button showing the preset last chosen
       from its menu: a tester took the menu for a drop-down and saw
       it "restore to Auto" (pixls)
@@ -1382,6 +1374,10 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 - [ ] A test that a virtual copy's develop key in the index takes a file's decode version in, for a DNG and an ARW (§981); and a raw with no embedded preview keeps its quick-develop thumbnail across a decode change.
 - [ ] Sizes a file claims, checked before rawler allocates (the 2026-12-20 fuzz crash): the raw image of a DNG (data in the file for uncompressed and lossless JPEG, and a cap near a gigapixel), its masks, and a Sinar STI thumbnail are still unchecked; the fix belongs upstream in rawler's decode_strips and decode_tiles, and a patch is written.
 - [ ] A root thumbnail over 16 megapixels is refused: check a phone DNG whose only preview is a full-size root (a 48 MP ProRAW), and raise the cap for compressed roots if one is.
+- [ ] An RW2's index read logs rawler's JPEG warnings, three a file,
+      since only the embedded JPEG's EXIF is fetched and the rest
+      reads as zeros; and a Panasonic maker note that sits only in
+      that JPEG is still not taken (issue 800)
 
 ### Masks, fill, and models
 
@@ -1520,10 +1516,10 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       of a raw under a film cannot run beside the others; the Exposure
       and Light switch tests under the Film use a picture instead
 - [ ] The Film tab on every frame (§982): a test that Shift+F opens it on a picture; the tool's translator comment and the Shift+F keys line name only the film look; NEGATIVE shows a drag handle where it is the tab's only section.
-- [ ] The Negative stretches each channel between its points and then applies one gamma to all three, so a film whose red contrast is under its green's shows magenta shadows (§983): stretch in density, each channel between its own points, then one gamma; a new process.
-- [ ] The Negative's dim channel: samples at zero in the raw become huge positives and ring yellow in a downscaled export (§983); replace samples at the floor or far under their neighbors' median before the log.
-- [ ] The Negative's blue points come from colored content, not neutrals (§983): try a neutral-axis estimate over the cells.
 - [ ] The Negative's auto points (§983): a leak wider than the holder's edge band, or light through the film over 0.1% of the picture, still stands for the clearest film; bright detail smaller than a cell no longer sets the white; the grid is not mirror-symmetric.
+- [ ] The Negative's grey line (§991) takes a warm light on a white ground for grey: a sunset or a tungsten room with little sky loses up to a stop of its warmth in blue, as the percentiles alone lose most of it; no cheap guard held in review.
+- [ ] The Negative's grey line (§991) under a moving crop: the points still step when the only grey leaves the crop (0.9 stops in a forest with a 5% grey strip), and by 0.25 to 0.35 stops at three steps beside a wall of one hue; a frame that is one hue reads 0.4 to 1.2 stops off in blue.
+- [ ] The Negative's tests (§991) take 19 s where they took 5: the two crop tests convert whole frames and could run on smaller ones.
 
 ### Library, sidecars, culling, and search
 
@@ -1946,6 +1942,7 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
 - [ ] The indexer's serve loop holds seven pieces of state for
       passes put by, walks kept, and looks owed: one record a job
       if a fourth lifecycle comes (issue 231's reviews)
+- [ ] The FXC loop check (PR 822) misses a `loop` with its own break test, a counter started outside the loop's block, an offset of an offset, and a base through a cast.
 - [ ] The FXC guard trusts a counted loop whatever its step or size:
       a step that is not constant, a body that moves the counter, or
       a count FXC gives up on for size all pass, and a dynamic read of
@@ -2059,3 +2056,7 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       paints thinly (§881; issue 513)
 - [ ] While the camera's picture stands in, the pointer maps by the
       raw center, under half a pixel off the drawn one (§881)
+- [ ] The filmstrip's click mark left on a frame by a right-click
+      that did not select it, so a later step onto it does not move
+      the strip; and the centered mode's wait skipped while a menu is
+      up

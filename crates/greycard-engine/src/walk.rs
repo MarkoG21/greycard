@@ -833,6 +833,12 @@ struct Point {
     ran: Ran,
 }
 
+/// The learned denoiser's pair [`Kept::drop_pair`] let go: its pictures
+/// are freed when this is dropped, on whichever thread that is.
+#[must_use = "dropping it frees the pair's pictures here"]
+// Held only to be dropped where the pair is to be freed.
+pub struct DroppedPair(#[allow(dead_code)] Vec<Point>);
+
 /// What walks keep for the walks after them. A clone shares every
 /// picture it holds, and is a walk's own to resume from and keep in
 /// without touching the original's.
@@ -1310,10 +1316,16 @@ impl Kept {
     }
 
     /// Let go of the learned denoiser's pair: a move of the strength
-    /// after makes it again, from the denoiser's answer.
-    pub fn drop_pair(&mut self) {
-        self.points.retain(|p| p.keep != Keep::Pair);
+    /// after makes it again, from the denoiser's answer. The pair's
+    /// pictures are freed where the [`DroppedPair`] handed back is
+    /// dropped.
+    pub fn drop_pair(&mut self) -> DroppedPair {
+        let (pair, rest) = std::mem::take(&mut self.points)
+            .into_iter()
+            .partition(|p| p.keep == Keep::Pair);
+        self.points = rest;
         self.drop_orphaned_upload();
+        DroppedPair(pair)
     }
 
     /// The bytes [`Kept::drop_pair`] would let go: the pair's pictures
@@ -1324,7 +1336,8 @@ impl Kept {
             return 0;
         }
         let mut bare = self.clone();
-        bare.drop_pair();
+        // A clone's pair shares the pictures, so nothing is freed here.
+        drop(bare.drop_pair());
         self.bytes() - bare.bytes()
     }
 
@@ -3609,8 +3622,26 @@ fn cpu_op(
 fn log_negative(stats: &NegativeStats, width: usize, height: usize) {
     let round = |v: [f32; 3]| v.map(|x| (x * 1000.0).round() / 1000.0);
     let measured = stats.measured.map_or(String::new(), |m| {
+        let r3 = |x: f32| (x * 1000.0).round() / 1000.0;
+        let points = match (m.axis, m.fallback) {
+            (Some(a), _) => format!(
+                "points {} of the way from the percentiles to the neutral axis{}, \
+                 red {} x green {:+}, blue {} x green {:+}, {} cells in {} bands",
+                r3(a.weight),
+                a.limit
+                    .map_or(String::new(), |t| format!(" (held by {})", t.reason())),
+                r3(a.red.slope),
+                r3(a.red.offset),
+                r3(a.blue.slope),
+                r3(a.blue.offset),
+                a.cells,
+                r3(a.bands)
+            ),
+            (None, Some(why)) => format!("points at each channel's percentiles: {}", why.reason()),
+            (None, None) => "points at the percentiles".to_owned(),
+        };
         format!(
-            "; read {} of {}x{} cells, left out {} outside the crop, {} holder, \
+            "; {points}; read {} of {}x{} cells, left out {} outside the crop, {} holder, \
              {} light past the film, {} outside the picture area {:?}",
             m.cells,
             m.grid.0,
@@ -3624,17 +3655,19 @@ fn log_negative(stats: &NegativeStats, width: usize, height: usize) {
     });
     tracing::info!(
         "negative at {width}x{height}: base {:?}, {} black {:?}, white {:?}, \
-         {} pixels at the floor{measured}",
+         {} pixels at the floor, {} samples taken for specks{measured}",
         round(stats.base),
         if stats.auto { "auto" } else { "manual" },
         round(stats.black),
         round(stats.white),
         stats.clipped,
+        stats.despeckled,
     );
 }
 
 /// `corrections` made of camera RGB `rgb`, `width` by `height`, in
-/// place.
+/// place. A correction that moves no pixel, such as a panorama's
+/// vignetting, changes the samples where they lie, with no second frame.
 fn lens_in_camera(
     rgb: &mut Vec<f32>,
     width: usize,
@@ -3647,7 +3680,7 @@ fn lens_in_camera(
             height,
             data: std::mem::take(rgb),
         };
-        *rgb = greycard_core::develop::lens::correct(&image, c).0.data;
+        *rgb = greycard_core::develop::lens::correct_owned(image, c).0.data;
     }
 }
 
@@ -8544,6 +8577,22 @@ mod tests {
                 assert_eq!(bits(&kept), before);
                 assert_eq!(bits(&out), bits(&want));
             }
+        }
+
+        #[test]
+        fn a_frame_in_camera_space_is_vignetted_where_it_lies() {
+            // One correction, as in the first test: after two, a copy
+            // could land where the freed frame was and pass for it.
+            let corrections = [VIGNETTING];
+            let want = corrected(&picture(97, 61), &corrections);
+            let mut rgb = picture(97, 61).data;
+            let at = rgb.as_ptr();
+            lens_in_camera(&mut rgb, 97, 61, &corrections);
+            assert_eq!(rgb.as_ptr(), at);
+            assert_eq!(
+                rgb.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                bits(&want)
+            );
         }
     }
 }
