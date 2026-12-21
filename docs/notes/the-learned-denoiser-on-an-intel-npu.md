@@ -9,7 +9,9 @@ The answer asked for three things: on by default, with the race
 deciding on each machine, so the NPU is used only where it is quicker;
 fetched only on machines that have an NPU, so other downloads stay the
 size they are; and through ONNX Runtime's OpenVINO provider, so it is
-one runtime and takes part in the race like the others. This is how.
+one runtime and takes part in the race like the others. The review
+added a fourth: the provider is offered as the other downloads are,
+its license shown before anything comes. This is how.
 
 ## Intel's provider, a plugin
 
@@ -39,8 +41,11 @@ size and hash (`Store::have_runtime_whole`), as the library is, since
 they are code the library loads; that is asked once a process. A move
 of the store carries it, and holds its fetch off meanwhile
 (`registry::kept_runtimes`). It is not in `RUNTIMES`, which lists the
-CPU-only runtimes, and it is for Windows on x86-64 alone:
-`registry::openvino_npu` names none elsewhere.
+CPU-only runtimes, but in `registry::PLUGINS`, and the start's sweep of
+old parts looks in its folder as in theirs (§986): a download of it
+broken off and not asked for again goes after 30 days, as a model's
+does. It is for Windows on x86-64 alone: `registry::openvino_npu`
+names none elsewhere.
 
 ## Found, fetched, offered
 
@@ -63,18 +68,28 @@ runtime, nor under `GREYCARD_MODELS_CPU`. `npu::first` then puts it
 ahead of the providers the denoiser is given, for a tier from the
 store; a file named by path (`--ai-denoise <path>`) loads as before.
 
-Where it would be offered and the store lacks the provider
-(`npu::wanted`), the editor fetches it in the background at the first
-develop that wants the learned denoiser, as it fetches a tier's fp16
-file (§508), through the one helper the two now share: one fetch at a
-time, none again in that process once one has failed, no sheet, and
-its license note kept beside it. Nothing waits on it; the denoiser
-runs where it ran before until it is here, and the editor loads the
-tier again at the first develop after it arrives. A machine without
-an NPU fetches nothing, and nothing else it downloads grew.
-`greycard models --fetch npu` fetches it on any machine, to carry to
-another, and says when it will not be used here; `--fetch all` takes
-it where it would be offered.
+greycard shows a download's license before it fetches anything, and
+the provider is a new publisher's under a license no other download
+shows, so it is never fetched unasked: not as a tier's fp16 file is
+(§508), whose license is the tier's, shown when the tier came. Where
+it would be offered and the store lacks it, the model sheet offers it
+after a develop the learned denoiser answered, whether it ran, was
+read back from the disk cache, or was kept from the develop before
+(`assets::offer_npu_once`): what it does here, its download and kept
+sizes, its host, Intel's license and its page, and the folder it goes
+in, as the CPU-only runtime's offer says them. Not over another sheet,
+a download under way, or a batch run, which hold it off to the next
+such develop; once a session, Not now keeping the denoiser where it
+ran. Download fetches it as **Download
+all** does (below), its line and its job by percent. Until it is here
+the denoiser runs where it ran before; the editor loads the tier again
+at the first develop after it arrives, and the log says once a process
+where an NPU waits on it (`npu::wanted`). A machine without an NPU is
+offered nothing, and nothing else it downloads grew. The command line
+never fetches it unasked either: `greycard models --fetch npu` prints
+its license and fetches it on any machine, to carry to another, and
+says when it will not be used here; `--fetch all` takes it where it
+would be offered.
 
 **Download all** in Settings takes it too, first, as it takes the
 CPU-only runtime where that is what the machine lacks: the machine's
@@ -244,11 +259,16 @@ took 8.0 s at the fast tier, 11.7 s at the balanced and 13.1 s at the
 best; a later load opened the NPU alone in 0.13 to 0.14 s, and the
 denoiser took 4.2 s at the balanced and 5.9 s at the best. With
 `GREYCARD_NPU_OFF=1` the GPU took 8.3 s at the fast tier and 27.9 s at
-the best. With the provider not yet in the store, the first develop
-at the balanced tier ran on WebGPU, 9.8 s, while the provider came in
-the background, here in about 3 s; the next tier's load registered
-it, raced (0.24 s a unit on the NPU, 0.83 s on WebGPU, at the best
-tier) and kept the NPU.
+the best. With the provider not yet in the store, in a fresh profile
+and a debug build: the first develop ran on WebGPU, under the first
+launch's offer of every model, which names the provider; answered As
+needed, the next develop that ran the denoiser opened the model
+sheet's offer of the provider, and nothing was fetched before
+Download, which brought it in about 20 s. The next load of the
+balanced tier registered it, raced (0.17 s a unit on the NPU against
+0.37 s on WebGPU) and kept the NPU. An earlier run, when the provider
+still came in the background, raced the best tier at 0.24 s a unit on
+the NPU against 0.83 s on WebGPU.
 
 ## Not done
 

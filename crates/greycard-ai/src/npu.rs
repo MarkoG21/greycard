@@ -7,11 +7,14 @@
 //! NPU before the GPU, and [`crate::runtime::open`] times the two on a
 //! tile and keeps the faster, as it times Core ML against the GPU on a
 //! Mac; the race is remembered, so a later load opens the winner alone.
-//! There is nothing to turn on; [`OFF_VAR`] keeps the NPU off. The
-//! plugin is fetched only on a machine with an NPU ([`wanted`]), so no
-//! other download grows: the editor fetches it in the background the
-//! first time the denoiser is asked for, and `greycard models --fetch
-//! all` takes it.
+//! There is nothing to turn on but its download; [`OFF_VAR`] keeps the
+//! NPU off. The plugin is offered only on a machine with an NPU
+//! ([`wanted`]), so no other download grows, and never fetched unasked:
+//! it is a new publisher's, under its own license, which is shown
+//! before it comes. The editor offers it after a develop the denoiser
+//! answered, **Download all** takes it, and so does `greycard models
+//! --fetch all`; until it is here the denoiser runs where it ran
+//! before.
 //!
 //! The denoiser alone: the NPU compiles a graph for shapes fixed at the
 //! load, as Core ML does, and computes at fp16 whatever the file, so its
@@ -97,10 +100,10 @@ pub fn usable() -> bool {
 }
 
 /// Intel's provider, where this machine wants it and `store` lacks it:
-/// for the fetch. `None` with no Intel NPU, with [`OFF_VAR`] set, where
-/// no plugin is published for this platform, or with the plugin in the
-/// store whole. Whether the denoiser would be offered the NPU is asked
-/// apart (`denoise::npu_on_offer`).
+/// what is offered for download. `None` with no Intel NPU, with
+/// [`OFF_VAR`] set, where no plugin is published for this platform, or
+/// with the plugin in the store whole. Whether the denoiser would be
+/// offered the NPU is asked apart (`denoise::npu_on_offer`).
 pub fn wanted(store: &Store) -> Option<&'static Runtime> {
     let plugin = crate::registry::openvino_npu()?;
     (found().is_some() && !off() && offered(store).is_none()).then_some(plugin)

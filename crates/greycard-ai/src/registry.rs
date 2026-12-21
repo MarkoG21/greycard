@@ -1207,6 +1207,12 @@ pub fn openvino_npu() -> Option<&'static Runtime> {
     }
 }
 
+/// Every provider the registry knows that ONNX Runtime loads as a
+/// plugin, whatever this build is: Intel's OpenVINO provider. With
+/// [`RUNTIMES`], the runtimes' folders the part sweep looks in
+/// ([`crate::store::Store::sweep_parts`]).
+pub const PLUGINS: &[Runtime] = &[OPENVINO_NPU_WINDOWS_X64];
+
 /// The runtimes this build's platform may keep in the store, fetched or
 /// not: the CPU-only runtime ([`cpu_runtime`]) and Intel's provider
 /// ([`openvino_npu`]). What a move of the store carries, its fetches

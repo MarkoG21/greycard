@@ -1042,6 +1042,12 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             // What the edit went without: the only words a develop's
             // landing has of its own for the status line.
             let mut without: Vec<String> = Vec::new();
+            // The learned denoiser answered the develop: ran, read back
+            // from the disk cache, or kept from the develop before.
+            let denoised = matches!(
+                learned,
+                LearnedReport::Ran { .. } | LearnedReport::Cached { .. } | LearnedReport::Kept
+            );
             // The learned denoiser or a fill failed where the AI
             // features are off until the CPU-only runtime is fetched
             // (their models are not even asked for there): the runtime
@@ -1370,6 +1376,14 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             // settle, whose working set a model's run would take.
             if !original && !settles {
                 crate::panel::mask::failed_ask_again(&mut st);
+            }
+            // The learned denoiser answered where this machine's NPU
+            // would run it but Intel's provider for it is not here:
+            // offered, its license first, once the develop is at rest
+            // and no other offer has the screen; one another sheet held
+            // off comes at the next such develop. Never fetched unasked.
+            if denoised && !original && !settles {
+                crate::panel::assets::offer_npu_once(&mut st, app);
             }
             st.develop.pending = Some(Landed {
                 image,

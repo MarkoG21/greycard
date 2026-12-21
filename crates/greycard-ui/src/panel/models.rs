@@ -351,8 +351,10 @@ fn runtime_first(here: &Here, plan: &[(&'static Model, Stands)]) -> Option<&'sta
 /// size, and its fetch has not failed this session: a fetch of every
 /// model takes it first, as it takes the CPU-only runtime where that is
 /// what this machine lacks (the two are never both wanted: the NPU is
-/// offered only where the models run off the CPU).
-fn npu_provider(st: &State) -> Option<&'static Runtime> {
+/// offered only where the models run off the CPU), and the model sheet
+/// offers it after a develop the denoiser answered
+/// (`assets::offer_npu_once`).
+pub(crate) fn npu_provider(st: &State) -> Option<&'static Runtime> {
     let npu = st.sheets.models.here.as_ref()?.npu?;
     let store = st.develop.store.as_ref()?;
     (!st.sheets.fetch_failed.contains(&npu.id) && !store.have_runtime_sized(npu)).then_some(npu)
@@ -983,6 +985,27 @@ pub(crate) fn sheet_fetch(st: &mut State, app: &App, model: &'static Model) {
     send(st, model, false);
 }
 
+/// The model sheet's Download of Intel's provider for the NPU: fetched
+/// as a fetch of every model takes it, so its line says how far it is
+/// and the jobs list has it. Nothing waits on it.
+pub(crate) fn npu_fetch(st: &mut State, app: &App, plugin: &'static Runtime) {
+    let all = &mut st.sheets.models;
+    if all.runtime_coming.is_some_and(|r| r.id == plugin.id) {
+        return;
+    }
+    if all.runtime.is_some_and(|r| r.id == plugin.id) {
+        all.runtime = None;
+    }
+    all.runtime_coming = Some(plugin);
+    all.runtime_pct = 0;
+    all.failed.retain(|(id, _)| *id != plugin.id);
+    st.sheets.fetching = true;
+    app.set_status(tr!("downloading {}", short(plugin.name)).into());
+    job_start(st, app, plugin.name);
+    send_runtime(st, plugin);
+    show(st, app);
+}
+
 /// A download's row on the jobs list, shown as soon as it is asked
 /// for: turning with no share until its first bytes come, by percent
 /// after. It runs to its end.
@@ -1047,12 +1070,19 @@ fn send_runtime(st: &mut State, runtime: &'static Runtime) {
 /// model's bytes, the files before this one counted as here.
 pub(crate) fn progress(st: &mut State, app: &App, name: &str, file: &str, done: u64, total: u64) {
     let all = &mut st.sheets.models;
-    // A runtime comes as one download: Intel's provider's line ticks.
+    // A runtime comes as one download: Intel's provider's line ticks,
+    // and the runtime's row on the jobs list.
     if all.runtime_coming.is_some_and(|r| r.name == name) {
         let whole = total.max(1);
         let pct = ((done.min(whole) * 100 + whole / 2) / whole).min(99) as u8;
         if pct != all.runtime_pct {
             all.runtime_pct = pct;
+            if let Some(id) = st.work.jobs.running_key(crate::jobs::Kind::Models, name) {
+                st.work
+                    .jobs
+                    .progress_of(id, pct as usize, 100, format!("{pct}%"));
+                st.work.jobs.show(app);
+            }
             show(st, app);
         }
         return;
@@ -1276,8 +1306,9 @@ pub(crate) fn offer_once(st: &mut State, app: &App) -> bool {
         probe(st, app);
         return false;
     };
-    // Made for the models: Intel's provider alone, which comes at the
-    // first develop that wants it, is no reason to ask.
+    // Made for the models: Intel's provider alone, which the model
+    // sheet offers after a develop that runs the denoiser, is no
+    // reason to ask.
     if left(&here, &plan, None) == 0 {
         return false;
     }
@@ -1972,6 +2003,139 @@ mod tests {
         crate::testing::remove_dir_retry(&dir);
         show(&mut state.borrow_mut(), &app);
         assert!(find(&app).is_none(), "neither offered nor had");
+        crate::testing::remove_scratch(state, store.root());
+    }
+
+    /// After a develop the learned denoiser answered (ran, read back, or
+    /// kept from the develop before), where the NPU would run it and the
+    /// store lacks Intel's provider, the model sheet offers the provider
+    /// with its license, and nothing comes before the answer; an offer
+    /// another sheet held off comes at the next such develop. Download
+    /// fetches it as Download all does, its line and its job ticking;
+    /// Not now keeps the offer away for the session. No offer where the
+    /// NPU would not run it, after a develop without the denoiser, over
+    /// another sheet, or in a batch.
+    #[test]
+    fn intels_provider_is_offered_with_its_license_after_the_denoiser_answered() {
+        use crate::testing::land_develop;
+        use crate::worker::{FillReport, LearnedReport};
+        let npu = &greycard_ai::registry::OPENVINO_NPU_WINDOWS_X64;
+        let ran = || LearnedReport::Ran {
+            version: "balanced".into(),
+            provider: "WebGPU",
+            seconds: 9.8,
+        };
+        let store = store("npu-offer", &[]);
+        let with = Here {
+            npu: Some(npu),
+            ..gpu()
+        };
+        let offered = |state: &crate::Shared| state.borrow().sheets.fetch == Some(Fetch::Npu(npu));
+
+        // Where the NPU would not run it, nothing.
+        let (app, state) = window(gpu(), &store);
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert!(state.borrow().sheets.fetch.is_none());
+        drop(state);
+
+        // However the denoiser answered: ran, read back, or kept.
+        for learned in [
+            ran(),
+            LearnedReport::Cached { seconds: 0.4 },
+            LearnedReport::Kept,
+        ] {
+            let (app, state) = window(with.clone(), &store);
+            land_develop(&app, &state, learned, FillReport::default());
+            assert!(offered(&state));
+        }
+
+        // Not after a develop without the denoiser, nor in a batch run,
+        // nor over another sheet.
+        let (app, state) = window(with.clone(), &store);
+        land_develop(&app, &state, LearnedReport::Off, FillReport::default());
+        assert!(state.borrow().sheets.fetch.is_none());
+        state.borrow_mut().window.batch = true;
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert!(state.borrow().sheets.fetch.is_none());
+        state.borrow_mut().window.batch = false;
+        state.borrow_mut().sheets.fetch = Some(Fetch::Lenses);
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert_eq!(state.borrow().sheets.fetch, Some(Fetch::Lenses));
+        state.borrow_mut().sheets.fetch = None;
+
+        // That sheet answered, the next develop offers it, though the
+        // denoiser's answer was kept from the one before: its size,
+        // host, and license first, and nothing sent.
+        land_develop(&app, &state, LearnedReport::Kept, FillReport::default());
+        assert!(offered(&state));
+        assert!(app.get_fetch_open());
+        assert_eq!(app.get_fetch_title(), "Download OpenVINO for the NPU?");
+        assert_eq!(app.get_fetch_no(), "Not now");
+        let text = app.get_fetch_text().to_string();
+        assert!(
+            text.starts_with("The learned denoiser can run on this machine's NPU"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "OpenVINO Execution Provider 1.9.0 by Intel runs it there: 78 MB from \
+                 files.pythonhosted.org, 34 MB kept.\nLicense: MIT \
+                 (https://pypi.org/project/onnxruntime-ep-openvino/1.9.0/)."
+            ),
+            "{text}"
+        );
+        assert!(sent(&state).is_empty(), "nothing before the answer");
+
+        // Download: fetched as Download all fetches it.
+        app.invoke_fetch_answered(true);
+        assert_eq!(sent(&state), vec![npu.id]);
+        assert!(state.borrow().sheets.fetching);
+        assert_eq!(
+            app.get_status(),
+            "downloading OpenVINO Execution Provider 1.9.0 by Intel"
+        );
+        show(&mut state.borrow_mut(), &app);
+        let status = |app: &App| {
+            lines(app)
+                .into_iter()
+                .find(|l| l.name.as_str() == "OpenVINO Execution Provider 1.9.0 by Intel")
+                .map(|l| l.status.to_string())
+        };
+        assert_eq!(status(&app).as_deref(), Some("downloading 0%"));
+        deliver(
+            &app,
+            Outcome::Fetching {
+                name: npu.name,
+                file: npu.archive.name,
+                done: npu.archive.bytes / 4,
+                total: npu.archive.bytes,
+            },
+        );
+        assert_eq!(status(&app).as_deref(), Some("downloading 25%"));
+        // Not offered again while it comes.
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert!(state.borrow().sheets.fetch.is_none());
+        deliver(&app, Outcome::RuntimeFetched { runtime: npu });
+        assert!(!state.borrow().sheets.fetching);
+        assert_eq!(
+            app.get_status(),
+            "OpenVINO Execution Provider 1.9.0 by Intel is ready"
+        );
+        drop(state);
+
+        // Not now: the denoiser stays where it ran, said, and the offer
+        // is not made again this session.
+        let (app, state) = window(with, &store);
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert!(offered(&state));
+        app.invoke_fetch_answered(false);
+        assert!(sent(&state).is_empty());
+        assert_eq!(
+            app.get_status(),
+            "without OpenVINO the learned denoiser stays on the GPU"
+        );
+        land_develop(&app, &state, ran(), FillReport::default());
+        assert!(state.borrow().sheets.fetch.is_none(), "once a session");
         crate::testing::remove_scratch(state, store.root());
     }
 

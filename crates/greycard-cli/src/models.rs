@@ -109,7 +109,8 @@ pub(crate) fn models(fetch: Option<&str>) -> Result<()> {
         greycard_ai::runtime::fetchable().is_some() || store.runtime_library(r).is_file()
     });
     // So is Intel's provider for the NPU: wanted where an Intel NPU is
-    // found, which is where it is fetched of itself.
+    // found, which is where the window offers it. Nothing fetches it
+    // unasked, its license not having been shown.
     let npu = greycard_ai::openvino_npu()
         .filter(|p| greycard_ai::npu::found().is_some() || store.runtime_library(p).is_file());
     println!(

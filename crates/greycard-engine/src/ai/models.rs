@@ -406,93 +406,21 @@ fn sky_model(have: impl Fn(&Model) -> bool, unavailable: &[&str]) -> &'static Mo
 /// fetching to that one, and gives up on a tier for the process only
 /// once a fetch of its own has failed.
 pub(super) fn fetch_core_ml_quietly(store: &Store, model: &'static Model) {
-    if greycard_ai::registry::core_ml_file(model).is_none() || store.core_ml_path(model).is_some() {
-        return;
-    }
-    let store = store.clone();
-    let what = "its file for Core ML";
-    fetch_quietly(model.id, model.name, what, "core-ml-fetch", move || {
-        let result = store.fetch_core_ml(model, |_| {});
-        match (result, store.core_ml_path(model).is_some()) {
-            (_, true) => {
-                log::info!(
-                    "{}: {what} arrived; the tier loads it at its next develop",
-                    model.name
-                );
-                true
-            }
-            (Err(e), false) => {
-                log::info!("{}: {what} did not arrive: {e}", model.name);
-                false
-            }
-            // Another thread has it under way; asked again later.
-            (Ok(()), false) => true,
-        }
-    });
-}
-
-/// Fetch Intel's OpenVINO provider in the background where the
-/// denoiser would be offered the NPU on `providers`
-/// (`greycard_ai::denoise::npu_on_offer`) and the store lacks it
-/// (`greycard_ai::npu::wanted`), with no sheet, as a tier's fp16 file
-/// comes: it changes where the denoiser runs, not what it makes.
-/// [`Ai::denoiser`] loads the tier again once it is here, and the NPU
-/// is timed against the GPU then. Asked at every develop that wants
-/// the denoiser, as the fp16 file's fetch is ([`fetch_quietly`]).
-pub(super) fn fetch_npu_quietly(store: &Store, providers: &[Provider]) {
-    if !greycard_ai::denoise::npu_on_offer(providers) {
-        return;
-    }
-    let Some(plugin) = greycard_ai::npu::wanted(store) else {
-        return;
-    };
-    let store = store.clone();
-    fetch_quietly(
-        plugin.id,
-        plugin.name,
-        "it",
-        "npu-fetch",
-        move || match store.fetch_runtime(plugin, |_| {}) {
-            Ok(_) => {
-                greycard_ai::npu::look_again();
-                log::info!(
-                    "{}: arrived; the denoiser is timed on the NPU at its next develop",
-                    plugin.name
-                );
-                true
-            }
-            Err(e) => {
-                log::info!("{}: did not arrive: {e}", plugin.name);
-                false
-            }
-        },
-    );
-}
-
-/// Run `fetch` on a thread named `thread`, for the file or runtime `id`
-/// (`name` and `what` to the log): asked at every develop that wants
-/// it, so at most one fetch of an `id` is under way at a time, another
-/// thread's left to it, and none starts again in this process once one
-/// has failed (`fetch` answering false).
-fn fetch_quietly(
-    id: &'static str,
-    name: &'static str,
-    what: &'static str,
-    thread: &str,
-    fetch: impl FnOnce() -> bool + Send + 'static,
-) {
-    // The ids being fetched here, and those whose fetch failed.
+    // The tiers being fetched here, and those whose fetch failed.
     static STATE: std::sync::Mutex<(Vec<&'static str>, Vec<&'static str>)> =
         std::sync::Mutex::new((Vec::new(), Vec::new()));
     let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
+    if greycard_ai::registry::core_ml_file(model).is_none() || store.core_ml_path(model).is_some() {
+        return;
+    }
     {
         let mut s = state();
-        if s.0.contains(&id) || s.1.contains(&id) {
+        if s.0.contains(&model.id) || s.1.contains(&model.id) {
             return;
         }
-        s.0.push(id);
+        s.0.push(model.id);
     }
-    /// Takes the id off the list under way however its fetch ends.
+    /// Takes the tier off the list under way however its fetch ends.
     struct Done(&'static str, bool);
     impl Drop for Done {
         fn drop(&mut self) {
@@ -505,15 +433,56 @@ fn fetch_quietly(
             }
         }
     }
+    let store = store.clone();
     let spawned = std::thread::Builder::new()
-        .name(thread.into())
+        .name("core-ml-fetch".into())
         .spawn(move || {
-            let mut done = Done(id, false);
-            done.1 = !fetch();
+            let mut done = Done(model.id, false);
+            let result = store.fetch_core_ml(model, |_| {});
+            match (result, store.core_ml_path(model).is_some()) {
+                (_, true) => log::info!(
+                    "{}: its file for Core ML arrived; the tier loads it at its next develop",
+                    model.name
+                ),
+                (Err(e), false) => {
+                    log::info!("{}: its file for Core ML did not arrive: {e}", model.name);
+                    done.1 = true;
+                }
+                // Another thread has it under way; asked again later.
+                (Ok(()), false) => {}
+            }
         });
     if let Err(e) = spawned {
-        state().0.retain(|under_way| *under_way != id);
-        log::info!("{name}: no thread to fetch {what}: {e}");
+        state().0.retain(|id| *id != model.id);
+        log::info!(
+            "{}: no thread to fetch its file for Core ML: {e}",
+            model.name
+        );
+    }
+}
+
+/// Said in the log, once a process, where the denoiser would be offered
+/// this machine's NPU on `providers` but the store lacks Intel's
+/// provider for it (`greycard_ai::npu::wanted`): the denoiser runs
+/// without it until it is downloaded. It is never fetched unasked, its
+/// license not having been shown: the window offers it after a develop
+/// the denoiser answered, and Download all and `greycard models --fetch
+/// npu` take it.
+fn say_npu_wanted(store: &Store, providers: &[Provider]) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if SAID.load(Ordering::Relaxed)
+        || !greycard_ai::denoise::npu_on_offer(providers)
+        || greycard_ai::npu::wanted(store).is_none()
+    {
+        return;
+    }
+    if !SAID.swap(true, Ordering::Relaxed) {
+        tracing::info!(
+            "an Intel NPU is here, but not Intel's provider for it: the denoiser runs without it \
+             until the provider is downloaded (offered in the window, or `greycard models --fetch \
+             npu`)"
+        );
     }
 }
 
@@ -632,7 +601,8 @@ impl Ai {
             tracing::info!("{}: its file for Core ML is here; loading it", model.name);
         }
         // Loaded without the NPU, whose provider has come since (the
-        // background fetch): loaded again, once, and the NPU timed.
+        // window's offer, or Download all): loaded again, once, and the
+        // NPU timed.
         let npu_arrived = self.denoiser.as_ref().is_some_and(|(id, d)| {
             *id == model.id
                 && !d.npu_offered()
@@ -668,9 +638,7 @@ impl Ai {
         if self.quiet_fetch && self.awaiting_fp16 == Some(model.id) {
             fetch_core_ml_quietly(&store, model);
         }
-        if self.quiet_fetch {
-            fetch_npu_quietly(&store, &self.providers);
-        }
+        say_npu_wanted(&store, &self.providers);
         Ok(&mut self
             .denoiser
             .as_mut()
@@ -688,10 +656,9 @@ impl Ai {
     }
 
     /// The disk cache's answer for `prepared` was read without loading
-    /// `model`: its Core ML fp16 file, and Intel's provider for an NPU,
-    /// are fetched quietly where a load would have fetched them
-    /// ([`Ai::denoiser`]), so a session whose frames are all answered
-    /// does not leave them unfetched.
+    /// `model`: its Core ML fp16 file is fetched quietly where a load
+    /// would have fetched it ([`Ai::denoiser`]), so a session whose
+    /// frames are all answered does not leave the file unfetched.
     pub fn denoiser_answered_unloaded(&mut self, model: &'static Model) {
         if !self.quiet_fetch {
             return;
@@ -699,7 +666,6 @@ impl Ai {
         let Some(store) = self.store.clone() else {
             return;
         };
-        fetch_npu_quietly(&store, self.providers());
         let wants = self.providers().contains(&Provider::CoreMl)
             && !greycard_ai::denoise::fp32_refused()
             && !greycard_ai::denoise::fp16_off();

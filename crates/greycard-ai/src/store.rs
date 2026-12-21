@@ -399,8 +399,8 @@ impl Store {
     /// Only greycard's folders are looked in: a chosen folder must carry
     /// the mark ([`Store::mark`]), the cache's is greycard's by its path,
     /// and in either only the folders greycard makes are swept (each
-    /// model's, each runtime's, and each [`RETIRED`] model's), never
-    /// another program's beside them. What was removed.
+    /// model's, each runtime's and plugin's, and each [`RETIRED`]
+    /// model's), never another program's beside them. What was removed.
     pub fn sweep_parts(&self, older_than: std::time::Duration) -> Vec<PathBuf> {
         let mut removed = Vec::new();
         if self.chosen && !(self.root.is_absolute() && self.root.join(MARK).is_file()) {
@@ -416,6 +416,7 @@ impl Store {
             .chain(
                 crate::registry::RUNTIMES
                     .iter()
+                    .chain(crate::registry::PLUGINS)
                     .map(|r| self.runtime_dir(r)),
             )
             .chain(RETIRED.iter().map(|r| self.root.join(r.dir)))
@@ -2920,6 +2921,46 @@ mod tests {
         assert_eq!(removed, vec![copy, aside, aside_1]);
         assert!(fresh.exists() && whole.exists());
         assert!(!root.join(LOCKS).exists(), "no lock taken for them");
+        greycard_core::testing::remove_dir_retry(&root);
+    }
+
+    /// An old part in a runtime's folder or a plugin's goes as a model's
+    /// does: a download of Intel's provider broken off and not asked for
+    /// again would otherwise stay. Every runtime the store keeps on this
+    /// platform has its folder swept.
+    #[test]
+    fn the_part_sweep_takes_a_runtimes_and_a_plugins_parts() {
+        let root = scratch("runtimesweep");
+        let store = Store::at(&root);
+        let every = || {
+            crate::registry::RUNTIMES
+                .iter()
+                .chain(crate::registry::PLUGINS)
+        };
+        let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        let mut parts: Vec<PathBuf> = every()
+            .map(|r| {
+                let dir = store.runtime_dir(r);
+                std::fs::create_dir_all(&dir).unwrap();
+                let part = part_path(&dir, &r.archive);
+                std::fs::write(&part, b"bytes").unwrap();
+                std::fs::File::options()
+                    .write(true)
+                    .open(&part)
+                    .unwrap()
+                    .set_modified(long_ago)
+                    .unwrap();
+                part
+            })
+            .collect();
+        parts.sort();
+        let mut removed = store.sweep_parts(std::time::Duration::from_secs(60));
+        removed.sort();
+        assert_eq!(removed, parts);
+        assert!(
+            crate::registry::kept_runtimes().all(|k| every().any(|r| r.id == k.id)),
+            "a runtime kept here is one the sweep knows"
+        );
         greycard_core::testing::remove_dir_retry(&root);
     }
 

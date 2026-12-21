@@ -495,9 +495,9 @@ it when starting greycard, for a GPU too slow for the masks and the
 denoiser.
 
 `GREYCARD_NPU_OFF=1` keeps the learned denoiser off an Intel NPU, and
-greycard then downloads nothing for it. Set it when starting
-greycard, to compare the NPU with the graphics card, or for a picture
-that looks wrong only on the NPU.
+greycard then neither offers nor downloads anything for it. Set it
+when starting greycard, to compare the NPU with the graphics card, or
+for a picture that looks wrong only on the NPU.
 
 `GREYCARD_SHADER_VARIANTS=off` draws the picture through one general
 shader rather than the quicker ones built for each kind of edit. Set
