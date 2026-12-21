@@ -64,6 +64,7 @@ mod stacks;
 mod sync;
 #[cfg(test)]
 pub(crate) mod testing;
+mod toast;
 #[cfg(test)]
 mod toggles;
 mod tree;
@@ -862,6 +863,7 @@ impl State {
                 settings_file: None,
                 batch: false,
                 app: app.as_weak(),
+                toasts: Default::default(),
             },
             sheets: owners::Sheets {
                 delete_asked: None,
@@ -940,7 +942,6 @@ impl State {
                 loupe_cull: false,
                 show_developed: false,
                 developed: None,
-                notice_timer: slint::Timer::default(),
                 badge_timer: slint::Timer::default(),
                 tags: tags::History::default(),
                 hold: None,
@@ -1099,6 +1100,8 @@ impl State {
                 curve_drag: None,
                 hover: None,
                 hover_shown: None,
+                readouts: Vec::new(),
+                readouts_luma_only: false,
                 // Nothing until a develop says so: a turn pressed
                 // before one lands must not measure the frame by the
                 // last frame's shape, or by a square.
@@ -1299,6 +1302,7 @@ pub(crate) fn install_callbacks(app: &App, state: Rc<Shared>, worker: Rc<Worker>
     panel::strip_bar::install(app, &state, &worker);
     panel::pop_menu::install(app);
     picture_tip::install(app, &state);
+    toast::install(app, &state.borrow().window.toasts);
     panel::edit_in::install(app, &state, &worker);
     panel::versions::install(app, &state, &worker);
     panel::import::install(app, &state, &worker);

@@ -24,8 +24,8 @@ use crate::panel::mask::{ask_for, chosen_shape, show_shape};
 use crate::panel::retouch::{patch_handles, pending_outlines, shown_outlines, source_outline};
 use crate::panel::viewport::{
     display_key, drawn_kind, effective_zoom, picture_up, proof_settings, settle_source_size,
-    show_crop_on_view, show_hover, show_source_shape, source_known, source_to_view, sync_display,
-    zoom_label,
+    show_crop_on_view, show_hover, show_readouts, show_source_shape, source_known, source_to_view,
+    sync_display, zoom_label,
 };
 use crate::render::{Renderer, View};
 use crate::worker::{Job, WhiteBase, Worker};
@@ -535,6 +535,7 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
     app.set_library_return(
         settings::named(&settings::LIBRARY_RETURN, &remembered.library_return).into(),
     );
+    app.set_side_buttons(settings::named(&settings::SIDE_BUTTONS, &remembered.side_buttons).into());
     app.set_scroll_bar_size(settings::scroll_bar_size_named(&remembered.scroll_bar_size).into());
     // Which curve the panel shows at the start, for a dump of its
     // picture with `GREYCARD_UI_CURVE`.
@@ -1961,6 +1962,9 @@ pub(crate) fn main() -> Result<std::process::ExitCode> {
                     if new_picture || (drew && st.develop.hover.is_some()) {
                         show_hover(st, &app);
                     }
+                    if new_picture || drew {
+                        show_readouts(st, &app);
+                    }
                     // The variable is the gate; the line is kept at info so
                     // asking for it is enough to get it.
                     if timing {
@@ -2849,6 +2853,7 @@ fn merged(
         scroll_bars,
         double_click,
         library_return,
+        side_buttons,
         scroll_bar_size,
         language,
         windows,
@@ -2946,6 +2951,7 @@ fn merged(
     settings.scroll_bars = scroll_bars;
     settings.double_click = double_click;
     settings.library_return = library_return;
+    settings.side_buttons = side_buttons;
     settings.scroll_bar_size = scroll_bar_size;
     settings.language = language;
     settings.windows = windows;
@@ -3354,6 +3360,7 @@ pub(crate) fn remember(app: &App) -> settings::Settings {
         scroll_bars: String::new(),
         double_click: String::new(),
         library_return: String::new(),
+        side_buttons: String::new(),
         scroll_bar_size: String::new(),
         // Written as the Settings sheet's language is chosen.
         language: String::new(),

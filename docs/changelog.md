@@ -68,6 +68,8 @@ design note behind it.
 - A menu bar holds every command: native on macOS and Windows, and shown by **Alt** on Linux (issue 647). Thanks to @alanqchen (PR 729, [§993](https://github.com/jessolmstead/greycard/blob/master/docs/notes/993-the-menu-bar.md))!
 - The filmstrip keeps a frame in view either side of the selected one, and a setting in Settings › Interface keeps the selected frame centered.
 - The masks list scrolls a row a wheel notch, so every mask can be reached in a short window, and its bottom edge drags to show more rows.
+- A finished action, such as an export canceled, and a rating, flag, or label key show their word for a moment at the bottom of the window. Thanks to @alanqchen (PR 835, [§1000](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1000-a-finished-actions-words-are-a-toast.md))!
+- **Back** and **Forward** step through every screen shown, from the top bar, the View menu, **Alt+←** and **Alt+→**, or the mouse's side buttons. Thanks to @alanqchen (PR 825, [§1001](https://github.com/jessolmstead/greycard/blob/master/docs/notes/1001-back-and-forward-through-the-screens-shown.md))!
 
 ### Develop
 
@@ -164,6 +166,10 @@ design note behind it.
 - **Auto** in PERSPECTIVE sets the correction from the picture's own straight lines, upright and level (issue 630). Thanks to @jeffreycjohnson (PR 755, [§966](https://github.com/jessolmstead/greycard/blob/master/docs/notes/966-perspective-from-the-pictures-own-lines.md))!
 - Moving two sliders one after the other records two history steps, so Undo takes back one at a time (issue 436). Thanks to @iblazhko (PR 745, [§967](https://github.com/jessolmstead/greycard/blob/master/docs/notes/967-one-setting-a-history-step.md))!
 - A step between frames no longer waits while greycard frees the frames and learned pairs it lets go of. Thanks to @Ragua1 (PR 814, [§990](https://github.com/jessolmstead/greycard/blob/master/docs/notes/990-the-shelfs-frees-off-the-worker.md))!
+- Right-click the picture to pin RGB readouts, drag them, or switch them all to L only (issues 277, 353). Thanks to @edbaak (PR 736, [§994](https://github.com/jessolmstead/greycard/blob/master/docs/notes/994-rgb-readouts.md))!
+- **Compress history**, in the frame menu and the menu bar's Frame menu, leaves each control one step at its last value, in the order last moved (issue 436). Thanks to @iblazhko (PR 748, [§996](https://github.com/jessolmstead/greycard/blob/master/docs/notes/996-compress-history.md))!
+- PERSPECTIVE has a **Strength** slider: below 100% the verticals keep some lean, which often looks more natural. Thanks to @jeffreycjohnson (PR 829, [§998](https://github.com/jessolmstead/greycard/blob/master/docs/notes/998-a-strength-for-the-perspective.md))!
+- The denoise's non-local means run twice as fast on the CPU and about a third faster on the GPU. Thanks to @jeffreycjohnson (PR 828, [§999](https://github.com/jessolmstead/greycard/blob/master/docs/notes/999-the-non-local-means-faster-on-the-cpu-and-the-gpu.md))!
 
 ### Library
 
@@ -274,6 +280,10 @@ design note behind it.
 - Dehaze on an HDR merge works at its reference frame's levels, so edges stay sharp and halos no wider than on a single frame. Thanks to @BartTheeuwes (PR 810, [§984](https://github.com/jessolmstead/greycard/blob/master/docs/notes/984-dehaze-on-a-merge-with-headroom.md))!
 - A merge refuses a link where its hidden work folder goes, instead of emptying the folder the link points to. Thanks to @GinIsTheAnswer (PR 794, [§987](https://github.com/jessolmstead/greycard/blob/master/docs/notes/987-a-merges-work-folder-is-never-a-link.md))!
 - A panorama's frames are vignetted in place, about half the time of that step and one picture less memory at its peak. Thanks to @Ragua1 (PR 823)!
+
+### Install
+
+- Each release's files carry a signed build attestation: check a download with `gh attestation verify`, as the user guide shows. Thanks to @ophilli (PR 832, [§997](https://github.com/jessolmstead/greycard/blob/master/docs/notes/997-release-attestations.md))!
 
 ## 0.14.1, 2026-12-12
 

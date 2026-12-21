@@ -306,15 +306,10 @@ Requests nobody has agreed to yet. A line here is not a promise.
       of it and the edges' middles a tenth. Decide whether the corner
       should always get the full Amount; that changes existing edits
       (discussion 170)
-- [ ] Sample points kept on the picture: a click pins a point, one or
-      several, and its values follow every edit, in a unit the user
-      picks (percent, 8-bit sRGB, lightness, Lab), with the sample
-      size settable, the pointer's readout too, as RawTherapee's
-      lockable color picker has them. The histogram's readout follows
-      the pointer only today. Asked for to set a grey wall to a known
-      value when photographing artwork (issue 277); and to read skin
-      and the brightest parts against one another, several points at
-      once (issue 353)
+- [ ] The pinned RGB readouts (§994) in a unit the user picks (percent,
+      8-bit sRGB, Lab), with the sample size settable, the pointer's
+      readout too, as RawTherapee's lockable color picker has them
+      (issues 277, 353)
 - [ ] A scale beside the perspective sliders to bring back what was
       pushed out, as darktable has, and the empty corners of a crop
       past the edge kept transparent for a pixel editor (§844;
@@ -685,6 +680,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] A raw's camera JPEG parted into a frame of its own for that pair
       alone, from its +JPEG mark, as unstacking does; and the RAW+JPEG
       switch from the Library, for a folder or all (issue 807)
+- [ ] A pick read from and written to `xmpDM:pick` (and `xmpDM:good`) in
+      an XMP sidecar, beside `greycard:Flag`, so Lap and others see it
+      (issue 824)
 
 ### Merge: HDR, panorama, and focus stacks
 
@@ -815,6 +813,8 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] Several export presets checked at once in the Export menu, in
       groups that check together, each written as its own set on the
       selection (discussion 774)
+- [ ] The Apple Photos library as a source on a Mac, as Photomator
+      offers Files or Photos (issue 834)
 
 ### Speed and memory
 
@@ -836,6 +836,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
 - [ ] The develop's base kept on disk, so a frame left and opened
       again on a small card is quick without its neighbors' bases
       held in memory (discussion 59, 2026-11-04)
+- [ ] Developing from a local reduced copy, as Lightroom's Smart
+      Previews, so a frame on a slow share is read in full only to
+      export (issue 725)
 
 ### Platforms, packaging, and code health
 
@@ -1144,6 +1147,9 @@ Requests nobody has agreed to yet. A line here is not a promise.
       does (issue 770)
 - [ ] Text crisp at a Scale other than 100% on a 1x display, as a
       Mac on a 1440p monitor runs (issue 809)
+- [ ] One held key stepping through a chosen, ordered list of sliders
+      (A and D to move, the slider's name shown over the picture),
+      beside a key a slider (issue 375)
 
 ## Leftovers
 
@@ -1794,7 +1800,8 @@ What a landing or a review left behind, too fine to plan from alone. Read a them
       eight threads (§378, §386); with a GPU it runs there (§591, §606)
 - [ ] An AVX2-and-FMA path for the wavelet chain's taps behind a
       feature check: about as much again on a desktop, nothing on the
-      Mac; the first x86 assumption, declined twice (§128, §164)
+      Mac; declined twice (§128, §164), and the non-local means has
+      an AVX2 path since §999
 - [ ] `stack.rs`'s warp: rows written the way the lens correction's and
       `register.rs`'s (§963) were, with captured models re-read per
       pixel

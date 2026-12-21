@@ -431,6 +431,12 @@ msgstr "重設為原始狀態"
 msgid "Clear history"
 msgstr "清空步驟記錄"
 
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Clear history"
+msgid "Compress history"
+msgstr "清空步驟記錄"
+
 #. Menu bar: Frame, toggle black and white
 #: crates/greycard-slint/ui/app.slint
 msgid "Black and white"
@@ -467,6 +473,16 @@ msgstr "合併為焦點堆疊"
 #: crates/greycard-slint/ui/app.slint
 msgctxt "menu"
 msgid "View"
+msgstr ""
+
+#. Lightroom import sheet: the buttons
+#: crates/greycard-slint/ui/app.slint
+msgid "Back"
+msgstr "返回"
+
+#. back
+#: crates/greycard-slint/ui/app.slint
+msgid "Forward"
 msgstr ""
 
 #. Settings: the category names on the sheet's left
@@ -717,6 +733,31 @@ msgstr "沒有符合的應用程式。"
 msgid "No matching archives."
 msgstr "沒有符合的封存。"
 
+#. Readout menu: show only the luminance line, or all four again
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Show panel"
+msgid "Show L only"
+msgstr "顯示面板"
+
+#. Readout menu: show only the luminance line, or all four again
+#: crates/greycard-slint/ui/app.slint
+msgid "Show RGB and L"
+msgstr ""
+
+#. Readout menu: remove the readout right-clicked
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+msgid "Remove readout"
+msgstr "從 {} 移出"
+
+#. Readout menu: remove every readout on the frame
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Remove from group"
+msgid "Remove all readouts"
+msgstr "從群組中移出"
+
 #: crates/greycard-slint/ui/app.slint
 #, fuzzy
 msgid "Move {n} frame to {}"
@@ -774,6 +815,11 @@ msgstr "重設"
 #: crates/greycard-slint/ui/kit/slider.slint
 msgid "{} value"
 msgstr "{}的數值"
+
+#. A toast's close button
+#: crates/greycard-slint/ui/kit/toast.slint
+msgid "Dismiss"
+msgstr ""
 
 #: crates/greycard-slint/ui/kit/tray.slint
 msgid "excluded"
@@ -2265,6 +2311,11 @@ msgstr "包含子資料夾"
 msgid "Make local previews..."
 msgstr "相機預覽"
 
+#. Frame menu: pin a readout at the point right-clicked
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Add RGB readout"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings of {}"
 msgstr "拷貝 {} 的設定"
@@ -2811,11 +2862,6 @@ msgstr "將書冊、列印、幻燈片播放和網頁視為收藏集"
 msgid "Write over the {n} frame with edits here already"
 msgid_plural "Write over the {n} frames with edits here already"
 msgstr[0] "覆寫此處已有編輯的 {n} 張相片"
-
-#. Lightroom import sheet: the buttons
-#: crates/greycard-slint/ui/panel/lightroom-sheet.slint
-msgid "Back"
-msgstr "返回"
 
 #. Lightroom import sheet: the buttons
 #: crates/greycard-slint/ui/panel/lightroom-sheet.slint
@@ -4000,6 +4046,30 @@ msgstr "移動排除的相片？"
 msgid "Leave them"
 msgstr ""
 
+#. Keys: a mouse's side buttons in the Loupe and Compare
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Mouse side buttons in Loupe and Compare views"
+msgstr ""
+
+#. Keys: what a mouse's side buttons do
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Go back or forward"
+msgstr ""
+
+#. Keys: what a mouse's side buttons do
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Previous or next frame"
+msgstr "上一張或下一張相片"
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Goes back or forward as {0} and {1} do, as in the other views"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid ""
+"Steps the frames as the arrow keys do, adding to the selection with Shift"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "還原預設值"
@@ -4166,11 +4236,6 @@ msgstr ""
 #. Top bar banner: what Attempt to Re-Enable GPU does
 #: crates/greycard-slint/ui/panel/top-bar.slint
 msgid "Saves and restarts greycard on the GPU"
-msgstr ""
-
-#. Top bar banner: hides the banner for this run
-#: crates/greycard-slint/ui/panel/top-bar.slint
-msgid "Dismiss"
 msgstr ""
 
 #. Top bar update popup: dismisses the version notice
@@ -5091,10 +5156,6 @@ msgid "Moving around"
 msgstr "瀏覽"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Previous or next frame"
-msgstr "上一張或下一張相片"
-
-#: crates/greycard-ui/src/keys.rs
 msgid "Previous or next frame, added to the selection"
 msgstr "上一張或下一張相片，並加入選取"
 
@@ -5115,10 +5176,6 @@ msgstr ""
 #: crates/greycard-ui/src/keys.rs
 msgid "The first or the last frame (with Shift, added)"
 msgstr "第一張或最後一張相片（按住 Shift 則加入）"
-
-#: crates/greycard-ui/src/keys.rs
-msgid "In the grid, back or forward through the folders visited"
-msgstr "在格點中，在瀏覽過的資料夾間後退或前進"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Select every frame shown"
@@ -6853,10 +6910,6 @@ msgstr "唯讀：{file} 的 RAW 檔案可存取之前，無法放置其遮色片
 #: crates/greycard-ui/src/roots/landing.rs
 msgid "nothing to open"
 msgstr "沒有可開啟的內容"
-
-#: crates/greycard-ui/src/panel/browser.rs
-msgid "{word}; hidden by the filter"
-msgstr "{word}；已被篩選器隱藏"
 
 #: crates/greycard-ui/src/panel/browser.rs
 msgid "choosing a folder to open..."
@@ -9759,34 +9812,19 @@ msgid "looking for this person: {looked} of {n} frame looked at"
 msgid_plural "looking for this person: {looked} of {n} frames looked at"
 msgstr[0] "正在尋找此人物：已檢視 {n} 張相片中的 {looked} 張"
 
-#. Status line, after the frame menu's Copy position
+#. After the frame menu's Copy position
 #: crates/greycard-ui/src/panel/position.rs
 #, fuzzy
 #| msgid "copied the settings of {name}"
 msgid "copied the position of {name}"
 msgstr "已拷貝 {name} 的設定"
 
-#. Cull: the word over the picture after Copy position
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "Position"
-msgid "Position copied"
-msgstr "位置"
-
-#. Status line: Copy position on a frame that has none
+#. Copy position on a frame that has none
 #: crates/greycard-ui/src/panel/position.rs
 msgid "nothing copied: {name} has no position"
 msgstr ""
 
-#. Cull: the word over the picture after Copy position on a
-#. frame that has none
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "Nothing to copy."
-msgid "No position to copy"
-msgstr "沒有要拷貝的內容。"
-
-#. Status line, after the frame menu's Paste position
+#. After the frame menu's Paste position
 #: crates/greycard-ui/src/panel/position.rs
 #, fuzzy
 #| msgid "used this person on {used} of {n} picture"
@@ -10709,6 +10747,18 @@ msgid ""
 msgstr ""
 "該顏色接近灰色（色度 {chroma}，低於下限 {floor}）：降低「色度」才能納入它"
 
+#: crates/greycard-ui/src/panel/visited.rs
+#, fuzzy
+#| msgid "nothing to sync onto"
+msgid "nothing to go back to"
+msgstr "沒有可同步到的相片"
+
+#: crates/greycard-ui/src/panel/visited.rs
+#, fuzzy
+#| msgid "nothing to read there"
+msgid "nothing to go forward to"
+msgstr "那裡沒有可讀取的內容"
+
 #: crates/greycard-ui/src/placeholder.rs
 msgid "{word}: {what}, {at}; developing..."
 msgstr "{word}：{what}，{at}；正在處理..."
@@ -11562,6 +11612,22 @@ msgstr "正在檢查..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "已在瀏覽器中開啟發佈頁面：{url}"
+
+#~ msgid "In the grid, back or forward through the folders visited"
+#~ msgstr "在格點中，在瀏覽過的資料夾間後退或前進"
+
+#~ msgid "{word}; hidden by the filter"
+#~ msgstr "{word}；已被篩選器隱藏"
+
+#, fuzzy
+#~| msgid "Position"
+#~ msgid "Position copied"
+#~ msgstr "位置"
+
+#, fuzzy
+#~| msgid "Nothing to copy."
+#~ msgid "No position to copy"
+#~ msgstr "沒有要拷貝的內容。"
 
 #~ msgid "New mask with a Linear, placed by the next drag"
 #~ msgstr "新增線性漸層遮色片，由下一次拖曳放置"

@@ -439,6 +439,12 @@ msgstr "Auf Original zurücksetzen"
 msgid "Clear history"
 msgstr "Protokoll leeren"
 
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Clear history"
+msgid "Compress history"
+msgstr "Protokoll leeren"
+
 #. Menu bar: Frame, toggle black and white
 #: crates/greycard-slint/ui/app.slint
 msgid "Black and white"
@@ -476,6 +482,16 @@ msgstr "Zu Fokusstapel zusammenfügen"
 #: crates/greycard-slint/ui/app.slint
 msgctxt "menu"
 msgid "View"
+msgstr ""
+
+#. Lightroom import sheet: the buttons
+#: crates/greycard-slint/ui/app.slint
+msgid "Back"
+msgstr "Zurück"
+
+#. back
+#: crates/greycard-slint/ui/app.slint
+msgid "Forward"
 msgstr ""
 
 #. Settings: the category names on the sheet's left
@@ -728,6 +744,32 @@ msgstr "Keine passenden Apps."
 msgid "No matching archives."
 msgstr "Keine passenden Archive."
 
+#. Readout menu: show only the luminance line, or all four again
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Show panel"
+msgid "Show L only"
+msgstr "Bedienfeld einblenden"
+
+#. Readout menu: show only the luminance line, or all four again
+#: crates/greycard-slint/ui/app.slint
+msgid "Show RGB and L"
+msgstr ""
+
+#. Readout menu: remove the readout right-clicked
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Remove column"
+msgid "Remove readout"
+msgstr "Spalte entfernen"
+
+#. Readout menu: remove every readout on the frame
+#: crates/greycard-slint/ui/app.slint
+#, fuzzy
+#| msgid "Remove from group"
+msgid "Remove all readouts"
+msgstr "Aus Gruppe entfernen"
+
 #: crates/greycard-slint/ui/app.slint
 msgid "Move {n} frame to {}"
 msgid_plural "Move {n} frames to {}"
@@ -783,6 +825,11 @@ msgstr "Zurücksetzen"
 #: crates/greycard-slint/ui/kit/slider.slint
 msgid "{} value"
 msgstr "{} Wert"
+
+#. A toast's close button
+#: crates/greycard-slint/ui/kit/toast.slint
+msgid "Dismiss"
+msgstr "Schließen"
 
 #: crates/greycard-slint/ui/kit/tray.slint
 msgid "excluded"
@@ -2277,6 +2324,11 @@ msgstr "Mit Unterordnern"
 msgid "Make local previews..."
 msgstr "Lokale Vorschauen"
 
+#. Frame menu: pin a readout at the point right-clicked
+#: crates/greycard-slint/ui/panel/frame-menu.slint
+msgid "Add RGB readout"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/frame-menu.slint
 msgid "Copy settings of {}"
 msgstr "Einstellungen von {} kopieren"
@@ -2832,11 +2884,6 @@ msgid "Write over the {n} frame with edits here already"
 msgid_plural "Write over the {n} frames with edits here already"
 msgstr[0] "Das {n} hier schon bearbeitete Bild überschreiben"
 msgstr[1] "Die {n} hier schon bearbeiteten Bilder überschreiben"
-
-#. Lightroom import sheet: the buttons
-#: crates/greycard-slint/ui/panel/lightroom-sheet.slint
-msgid "Back"
-msgstr "Zurück"
 
 #. Lightroom import sheet: the buttons
 #: crates/greycard-slint/ui/panel/lightroom-sheet.slint
@@ -4030,6 +4077,30 @@ msgstr "Die Modelle dorthin verschieben?"
 msgid "Leave them"
 msgstr "Dort lassen"
 
+#. Keys: a mouse's side buttons in the Loupe and Compare
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Mouse side buttons in Loupe and Compare views"
+msgstr ""
+
+#. Keys: what a mouse's side buttons do
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Go back or forward"
+msgstr ""
+
+#. Keys: what a mouse's side buttons do
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Previous or next frame"
+msgstr "Voriges oder nächstes Bild"
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid "Goes back or forward as {0} and {1} do, as in the other views"
+msgstr ""
+
+#: crates/greycard-slint/ui/panel/settings-sheet.slint
+msgid ""
+"Steps the frames as the arrow keys do, adding to the selection with Shift"
+msgstr ""
+
 #: crates/greycard-slint/ui/panel/settings-sheet.slint
 msgid "Reset to defaults"
 msgstr "Auf Standards zurücksetzen"
@@ -4198,11 +4269,6 @@ msgstr "GPU erneut aktivieren"
 #: crates/greycard-slint/ui/panel/top-bar.slint
 msgid "Saves and restarts greycard on the GPU"
 msgstr "Speichert und startet greycard mit GPU neu"
-
-#. Top bar banner: hides the banner for this run
-#: crates/greycard-slint/ui/panel/top-bar.slint
-msgid "Dismiss"
-msgstr "Schließen"
 
 #. Top bar update popup: dismisses the version notice
 #: crates/greycard-slint/ui/panel/top-bar.slint
@@ -5130,10 +5196,6 @@ msgid "Moving around"
 msgstr "Navigation"
 
 #: crates/greycard-ui/src/keys.rs
-msgid "Previous or next frame"
-msgstr "Voriges oder nächstes Bild"
-
-#: crates/greycard-ui/src/keys.rs
 msgid "Previous or next frame, added to the selection"
 msgstr "Voriges oder nächstes Bild, zur Auswahl hinzugefügt"
 
@@ -5160,10 +5222,6 @@ msgstr "Im Vergleich das rechte Foto links anheften und das nächste holen"
 #: crates/greycard-ui/src/keys.rs
 msgid "The first or the last frame (with Shift, added)"
 msgstr "Das erste oder letzte Bild (mit Shift hinzugefügt)"
-
-#: crates/greycard-ui/src/keys.rs
-msgid "In the grid, back or forward through the folders visited"
-msgstr "Im Raster zurück oder vor durch die besuchten Ordner"
 
 #: crates/greycard-ui/src/keys.rs
 msgid "Select every frame shown"
@@ -7009,10 +7067,6 @@ msgstr ""
 #: crates/greycard-ui/src/roots/landing.rs
 msgid "nothing to open"
 msgstr "nichts zu öffnen"
-
-#: crates/greycard-ui/src/panel/browser.rs
-msgid "{word}; hidden by the filter"
-msgstr "{word}; vom Filter ausgeblendet"
 
 #: crates/greycard-ui/src/panel/browser.rs
 msgid "choosing a folder to open..."
@@ -10081,34 +10135,19 @@ msgid_plural "looking for this person: {looked} of {n} frames looked at"
 msgstr[0] "diese Person wird gesucht: {looked} von {n} Bild angesehen"
 msgstr[1] "diese Person wird gesucht: {looked} von {n} Bildern angesehen"
 
-#. Status line, after the frame menu's Copy position
+#. After the frame menu's Copy position
 #: crates/greycard-ui/src/panel/position.rs
 #, fuzzy
 #| msgid "copied the settings of {name}"
 msgid "copied the position of {name}"
 msgstr "Einstellungen von {name} kopiert"
 
-#. Cull: the word over the picture after Copy position
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "Position"
-msgid "Position copied"
-msgstr "Position"
-
-#. Status line: Copy position on a frame that has none
+#. Copy position on a frame that has none
 #: crates/greycard-ui/src/panel/position.rs
 msgid "nothing copied: {name} has no position"
 msgstr ""
 
-#. Cull: the word over the picture after Copy position on a
-#. frame that has none
-#: crates/greycard-ui/src/panel/position.rs
-#, fuzzy
-#| msgid "Nothing to copy."
-msgid "No position to copy"
-msgstr "Nichts zu kopieren."
-
-#. Status line, after the frame menu's Paste position
+#. After the frame menu's Paste position
 #: crates/greycard-ui/src/panel/position.rs
 #, fuzzy
 #| msgid "used this person on {used} of {n} picture"
@@ -11069,6 +11108,18 @@ msgstr ""
 "diese Farbe ist fast grau (Chroma {chroma}, unter der Schwelle {floor}): "
 "Chroma senken, um sie einzuschließen"
 
+#: crates/greycard-ui/src/panel/visited.rs
+#, fuzzy
+#| msgid "nothing to sync onto"
+msgid "nothing to go back to"
+msgstr "nichts, worauf synchronisiert werden kann"
+
+#: crates/greycard-ui/src/panel/visited.rs
+#, fuzzy
+#| msgid "nothing to read there"
+msgid "nothing to go forward to"
+msgstr "dort nichts zu messen"
+
 #: crates/greycard-ui/src/placeholder.rs
 msgid "{word}: {what}, {at}; developing..."
 msgstr "{word}: {what}, {at}; wird entwickelt..."
@@ -11981,6 +12032,22 @@ msgstr "Wird geprüft..."
 #: crates/greycard-ui/src/update.rs
 msgid "the release page is open in the browser: {url}"
 msgstr "die Release-Seite ist im Browser geöffnet: {url}"
+
+#~ msgid "In the grid, back or forward through the folders visited"
+#~ msgstr "Im Raster zurück oder vor durch die besuchten Ordner"
+
+#~ msgid "{word}; hidden by the filter"
+#~ msgstr "{word}; vom Filter ausgeblendet"
+
+#, fuzzy
+#~| msgid "Position"
+#~ msgid "Position copied"
+#~ msgstr "Position"
+
+#, fuzzy
+#~| msgid "Nothing to copy."
+#~ msgid "No position to copy"
+#~ msgstr "Nichts zu kopieren."
 
 #~ msgid "New mask with a Linear, placed by the next drag"
 #~ msgstr "Neue Maske mit linearem Verlauf, durch nächstes Ziehen platzieren"
