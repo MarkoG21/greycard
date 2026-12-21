@@ -1913,7 +1913,8 @@ pub(crate) fn deliver(app: &App, outcome: Outcome) {
             } else {
                 // Intel's provider for the NPU: the learned denoiser is
                 // loaded on it at its next develop, and nothing waited.
-                app.set_status(tr!("{name} is ready", name = short).into());
+                // Said as a model's arrival is, a finished action's word.
+                crate::panel::plate::say_done(&mut st, app, tr!("{name} is ready", name = short));
             }
             // What runs here is asked again; a fetch of every model goes on.
             crate::panel::models::runtime_landed(&mut st, app, runtime.id, None);

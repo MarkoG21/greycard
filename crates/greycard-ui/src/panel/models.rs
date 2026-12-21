@@ -1860,9 +1860,10 @@ mod tests {
             assert!(st.sheets.models.failed.is_empty());
             assert!(st.sheets.runtime_next.is_none(), "nothing waited on it");
         }
+        let toasts = state.borrow().window.toasts.texts();
         assert_eq!(
-            app.get_status(),
-            "OpenVINO Execution Provider 1.9.0 by Intel is ready"
+            toasts.last().map(String::as_str),
+            Some("OpenVINO Execution Provider 1.9.0 by Intel is ready")
         );
         assert_eq!(sent(&state).len(), 2, "the first model after it");
 
@@ -2117,9 +2118,10 @@ mod tests {
         assert!(state.borrow().sheets.fetch.is_none());
         deliver(&app, Outcome::RuntimeFetched { runtime: npu });
         assert!(!state.borrow().sheets.fetching);
+        let toasts = state.borrow().window.toasts.texts();
         assert_eq!(
-            app.get_status(),
-            "OpenVINO Execution Provider 1.9.0 by Intel is ready"
+            toasts.last().map(String::as_str),
+            Some("OpenVINO Execution Provider 1.9.0 by Intel is ready")
         );
         drop(state);
 
